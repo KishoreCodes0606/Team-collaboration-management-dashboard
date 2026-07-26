@@ -1,0 +1,286 @@
+Design and develop a modern Team Collaboration Dashboard for an AI SEO project. The application should be inspired by Jira, Trello, GitHub Projects, and Microsoft Planner, but simplified, clean, and user-friendly.
+
+The application has two user roles:
+
+1. Project Manager
+2. Team Member
+
+The interface should have a professional SaaS dashboard design with a modern dark theme, smooth animations, rounded cards, glassmorphism effects, responsive layout, and premium UI/UX.
+
+----------------------------------------
+LOGIN SYSTEM
+----------------------------------------
+
+Every team member logs in using their own credentials.
+
+After login, each user automatically sees only their own personalized dashboard.
+
+The Project Manager has access to all team members, while normal members can only access their own workspace.
+
+----------------------------------------
+TEAM MEMBER DASHBOARD
+----------------------------------------
+
+The dashboard should contain:
+
+• Personalized welcome section
+• Profile card with:
+   - Photo
+   - Name
+   - Role
+   - Assigned Module
+   - Email
+   - Team
+
+• Overall progress section
+
+• Progress bar showing task completion percentage
+
+• Statistics cards such as:
+   - Assigned Tasks
+   - Completed Tasks
+   - Pending Tasks
+   - Overdue Tasks
+
+----------------------------------------
+TASK MANAGEMENT
+----------------------------------------
+
+Display all assigned tasks in clean task cards.
+
+Each task card should include:
+
+• Task Title
+• Description
+• Priority
+• Assigned Date
+• Deadline
+• Assigned By
+• Status
+
+Status options:
+
+- Not Started
+- In Progress
+- Under Review
+- Completed
+
+Each card should contain action buttons:
+
+Start Task
+
+Mark Complete
+
+Need Help
+
+View Details
+
+----------------------------------------
+TASK RESPONSE SECTION
+----------------------------------------
+
+Each member should be able to submit updates.
+
+They can:
+
+• Write progress notes
+
+• Upload screenshots or files
+
+• Submit completed work
+
+• Mention blockers
+
+• Send comments to the manager
+
+----------------------------------------
+RATING SYSTEM
+----------------------------------------
+
+After reviewing a submission, the system displays a performance rating.
+
+Examples:
+
+★★★★★ Excellent
+
+★★★★☆ Good
+
+★★★☆☆ Average
+
+★★☆☆☆ Needs Improvement
+
+★☆☆☆☆ Poor
+
+The dashboard should also display achievement badges such as:
+
+🏆 Top Performer
+
+⭐ Rising Star
+
+🔥 Fast Finisher
+
+💡 Problem Solver
+
+----------------------------------------
+NOTIFICATIONS
+----------------------------------------
+
+Display notifications such as:
+
+New Task Assigned
+
+Deadline Tomorrow
+
+Task Approved
+
+Manager Commented
+
+Task Returned for Changes
+
+----------------------------------------
+ACTIVITY TIMELINE
+----------------------------------------
+
+Show recent activities such as:
+
+Task Assigned
+
+Task Started
+
+Task Submitted
+
+Task Approved
+
+Task Completed
+
+----------------------------------------
+PROJECT MANAGER DASHBOARD
+----------------------------------------
+
+The manager dashboard should provide complete control.
+
+Features include:
+
+View all team members
+
+Assign new tasks
+
+Edit tasks
+
+Delete tasks
+
+Set deadlines
+
+Assign priorities
+
+Review submissions
+
+Approve or reject work
+
+Give ratings
+
+View team progress
+
+View completed work
+
+View overdue tasks
+
+----------------------------------------
+TEAM OVERVIEW
+----------------------------------------
+
+Display all team members in cards showing:
+
+Profile Photo
+
+Name
+
+Current Module
+
+Progress Percentage
+
+Current Status
+
+Performance Rating
+
+Number of Pending Tasks
+
+Clicking a member should open their complete workspace.
+
+----------------------------------------
+ANALYTICS DASHBOARD
+----------------------------------------
+
+Include charts for:
+
+Overall Project Progress
+
+Task Completion Rate
+
+Pending Tasks
+
+Completed Tasks
+
+Performance Comparison
+
+Deadline Tracking
+
+----------------------------------------
+SIDEBAR
+----------------------------------------
+
+Dashboard
+
+My Tasks
+
+Project Board
+
+Notifications
+
+Activity
+
+Reports
+
+Profile
+
+Settings
+
+Logout
+
+----------------------------------------
+TOP NAVIGATION BAR
+----------------------------------------
+
+Project Name
+
+Search Bar
+
+Notifications
+
+Dark Mode Toggle
+
+Profile Menu
+
+----------------------------------------
+DESIGN STYLE
+----------------------------------------
+
+Use a premium SaaS dashboard aesthetic inspired by:
+
+Jira
+
+Linear
+
+GitHub Projects
+
+Microsoft Planner
+
+Notion
+
+ClickUp
+
+The interface should feel minimal, elegant, spacious, and highly organized.
+
+Use modern cards, gradients, subtle shadows, rounded corners, icons, and smooth hover animations.
+
+The dashboard should be fully responsive and look like a professional enterprise project management application rather than a simple college project.
