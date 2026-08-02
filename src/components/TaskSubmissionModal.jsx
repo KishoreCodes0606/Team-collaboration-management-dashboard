@@ -5,18 +5,19 @@ export default function TaskSubmissionModal({ isOpen, onClose, task, onSubmitWor
   const [notes, setNotes] = useState(task?.submissionNotes || '');
   const [blockers, setBlockers] = useState(task?.blockers || '');
   const [attachedFiles, setAttachedFiles] = useState(task?.files || []);
-  const [mockFileName, setMockFileName] = useState('');
 
   if (!isOpen || !task) return null;
 
-  const handleAddMockFile = () => {
-    if (!mockFileName.trim()) return;
-    setAttachedFiles([...attachedFiles, {
-      name: mockFileName,
-      url: "#",
-      size: `${(Math.random()*3 + 0.5).toFixed(1)} MB`
-    }]);
-    setMockFileName('');
+  const handleFileChange = (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const newFiles = Array.from(e.target.files).map(file => ({
+        name: file.name,
+        url: URL.createObjectURL(file),
+        size: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+        rawFile: file
+      }));
+      setAttachedFiles([...attachedFiles, ...newFiles]);
+    }
   };
 
   const handleSubmit = (e) => {
@@ -61,25 +62,24 @@ export default function TaskSubmissionModal({ isOpen, onClose, task, onSubmitWor
             />
           </div>
 
-          {/* Upload / File Attachment Mock */}
+          {/* Upload / File Attachment */}
           <div>
             <label className="block text-slate-300 font-semibold mb-1">Attach Screenshots or Benchmark Files</label>
             <div className="flex items-center space-x-2 mb-2">
               <input
-                type="text"
-                placeholder="File name (e.g. audit_benchmark.png, results.json)"
-                value={mockFileName}
-                onChange={(e) => setMockFileName(e.target.value)}
-                className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 focus:outline-none text-xs"
+                type="file"
+                multiple
+                id="file-upload"
+                onChange={handleFileChange}
+                className="hidden"
               />
-              <button
-                type="button"
-                onClick={handleAddMockFile}
-                className="bg-slate-800 hover:bg-slate-700 text-cyan-300 font-medium px-3 py-1.5 rounded-xl border border-slate-700 text-xs flex items-center space-x-1"
+              <label
+                htmlFor="file-upload"
+                className="bg-slate-800 hover:bg-slate-700 text-cyan-300 font-medium px-4 py-2 rounded-xl border border-slate-700 text-xs flex items-center space-x-2 cursor-pointer w-full justify-center transition-all"
               >
-                <Paperclip className="w-3.5 h-3.5" />
-                <span>Attach</span>
-              </button>
+                <Upload className="w-4 h-4" />
+                <span>Browse Files from Device</span>
+              </label>
             </div>
 
             {attachedFiles.length > 0 && (

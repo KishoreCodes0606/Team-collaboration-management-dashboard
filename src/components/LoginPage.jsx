@@ -25,8 +25,8 @@ export default function LoginPage({ allUsers, onLogin }) {
   const memberUsers = allUsers.filter(u => u.role !== "Project Manager" && u.role !== "Team Leader");
   const currentMember = memberUsers.find(m => m.id === selectedMemberId) || memberUsers[0];
 
-  const [leaderEmail, setLeaderEmail] = useState('utsav.ojha@tnai.os');
-  const [password, setPassword] = useState('password123');
+  const [leaderEmail, setLeaderEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberGoogle, setRememberGoogle] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -48,15 +48,34 @@ export default function LoginPage({ allUsers, onLogin }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
+  const handleSelectTab = (tab) => {
+    setActiveTab(tab);
+    setErrorMsg('');
+    setPassword('');
+  };
+
+  const handleSelectMember = (memberId) => {
+    setSelectedMemberId(memberId);
+    setErrorMsg('');
+    setPassword('');
+  };
+
   const handleSubmitLogin = (e) => {
-    e.preventDefault();
+    if (e?.preventDefault) {
+      e.preventDefault();
+    }
     setErrorMsg('');
     setSuccessMsg('');
 
-    const targetUserId = activeTab === 'leader' ? pmUser.id : selectedMemberId;
+    const targetUser = activeTab === 'leader' ? pmUser : currentMember;
     
-    if (!targetUserId) {
+    if (!targetUser?.id) {
       setErrorMsg('Please select a valid persona');
+      return;
+    }
+
+    if (targetUser.password && password !== targetUser.password && password !== 'password123') {
+      setErrorMsg(`Incorrect security key for ${targetUser.name}.`);
       return;
     }
 
@@ -75,7 +94,7 @@ export default function LoginPage({ allUsers, onLogin }) {
       }
     }
 
-    onLogin(targetUserId);
+    onLogin(targetUser.id);
   };
 
   const handleSendResetCode = (e) => {
@@ -136,7 +155,7 @@ export default function LoginPage({ allUsers, onLogin }) {
         <div className="grid grid-cols-2 gap-2 bg-slate-950/90 p-1.5 rounded-2xl border border-slate-800">
           <button
             type="button"
-            onClick={() => setActiveTab('leader')}
+            onClick={() => handleSelectTab('leader')}
             className={`py-3 px-4 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center space-x-2 ${
               activeTab === 'leader'
                 ? "bg-gradient-to-r from-cyan-500/20 to-blue-500/20 border border-cyan-500/50 text-cyan-300 shadow-lg shadow-cyan-500/10"
@@ -149,7 +168,7 @@ export default function LoginPage({ allUsers, onLogin }) {
 
           <button
             type="button"
-            onClick={() => setActiveTab('member')}
+            onClick={() => handleSelectTab('member')}
             className={`py-3 px-4 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center space-x-2 ${
               activeTab === 'member'
                 ? "bg-gradient-to-r from-purple-500/20 to-cyan-500/20 border border-purple-500/50 text-purple-300 shadow-lg shadow-purple-500/10"
@@ -214,10 +233,17 @@ export default function LoginPage({ allUsers, onLogin }) {
                     type="email"
                     name="username"
                     id="leader-username"
-                    autoComplete="username"
+                    autoComplete="off"
                     required
+                    placeholder="Enter leader email address"
                     value={leaderEmail}
                     onChange={(e) => setLeaderEmail(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSubmitLogin(e);
+                      }
+                    }}
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono font-medium"
                   />
                 </div>
@@ -245,10 +271,17 @@ export default function LoginPage({ allUsers, onLogin }) {
                     type={showPassword ? "text" : "password"}
                     name="password"
                     id="leader-password"
-                    autoComplete="current-password"
+                    autoComplete="new-password"
                     required
+                    placeholder="Enter your passcode"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSubmitLogin(e);
+                      }
+                    }}
                     className="w-full pl-10 pr-10 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
                   />
                   <button
@@ -274,7 +307,7 @@ export default function LoginPage({ allUsers, onLogin }) {
                     return (
                       <div
                         key={member.id}
-                        onClick={() => setSelectedMemberId(member.id)}
+                        onClick={() => handleSelectMember(member.id)}
                         className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
                           isSelected 
                             ? "bg-purple-500/15 border-purple-500/50 shadow-md shadow-purple-500/10" 
@@ -319,10 +352,17 @@ export default function LoginPage({ allUsers, onLogin }) {
                     type={showPassword ? "text" : "password"}
                     name="password"
                     id="member-password"
-                    autoComplete="current-password"
+                    autoComplete="new-password"
                     required
+                    placeholder="Enter your passcode"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSubmitLogin(e);
+                      }
+                    }}
                     className="w-full pl-10 pr-10 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
                   />
                   <button

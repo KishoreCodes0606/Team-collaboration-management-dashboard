@@ -289,23 +289,13 @@ export default function TeamMemberDashboard({
 
                 {/* Card Action Buttons */}
                 <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
-                  {isNotStarted && (
-                    <button
-                      onClick={() => onStartTask(task.id)}
-                      className="flex-1 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs py-2 px-3 rounded-xl transition-all flex items-center justify-center space-x-1"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-slate-950" />
-                      <span>Start Task</span>
-                    </button>
-                  )}
-
-                  {isInProgress && (
+                  {(isNotStarted || isInProgress) && (
                     <button
                       onClick={() => onSubmitTask(task)}
                       className="flex-1 bg-gradient-to-r from-emerald-500 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 text-slate-950 font-bold text-xs py-2 px-3 rounded-xl transition-all shadow-md flex items-center justify-center space-x-1"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      <span>Submit Work</span>
+                      <span>Submit Task</span>
                     </button>
                   )}
 
