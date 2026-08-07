@@ -25,10 +25,12 @@ export default function Navbar({
   isPrivacyMode,
   onTogglePrivacyMode,
   onLockScreen,
-  onOpenSecurityCenter
+  onOpenSecurityCenter,
+  impersonatorId
 }) {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const [selectedImpersonateTeam, setSelectedImpersonateTeam] = useState(null);
 
   const unreadCount = notifications.filter(n => !n.read).length;
   const isManager = currentUser.role === "Project Manager" || currentUser.role === "Team Leader";
@@ -182,6 +184,75 @@ export default function Navbar({
                 <div className="text-xs font-bold text-slate-100">{currentUser.name}</div>
                 <div className="text-xs text-cyan-400 font-mono mt-0.5">{currentUser.email}</div>
               </div>
+
+              {impersonatorId && (
+                <div className="py-2 border-b border-slate-800/80 px-2">
+                  <button
+                    onClick={() => {
+                      setShowUserDropdown(false);
+                      onSwitchUser(impersonatorId);
+                    }}
+                    className="w-full flex items-center justify-center space-x-2 px-2.5 py-2 rounded-lg text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 transition-all shadow-lg"
+                  >
+                    <span>Return to Super User</span>
+                  </button>
+                </div>
+              )}
+
+              {currentUser.role === 'Super User' && (
+                <div className="py-2 border-b border-slate-800/80 px-2 space-y-2">
+                  <div className="text-[10px] font-bold text-amber-500 uppercase tracking-wider px-1">Impersonate Profile</div>
+                  
+                  {!selectedImpersonateTeam ? (
+                    <div className="space-y-1">
+                      <button
+                        onClick={() => setSelectedImpersonateTeam('CRM')}
+                        className="w-full text-left px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-amber-500/10 hover:text-amber-300 transition-all font-medium border border-slate-800 hover:border-amber-500/30"
+                      >
+                        TN CRM Team
+                      </button>
+                      <button
+                        onClick={() => setSelectedImpersonateTeam('SEO')}
+                        className="w-full text-left px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-amber-500/10 hover:text-amber-300 transition-all font-medium border border-slate-800 hover:border-amber-500/30"
+                      >
+                        TN TEAM AI SEO
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
+                      <button
+                        onClick={() => setSelectedImpersonateTeam(null)}
+                        className="text-[10px] text-slate-400 hover:text-slate-200 mb-2 px-1 flex items-center"
+                      >
+                        ← Back to Teams
+                      </button>
+                      {allUsers
+                        .filter(u => u.role !== 'Super User')
+                        .filter(u => selectedImpersonateTeam === 'CRM' ? u.team === 'CRM Team' : u.team !== 'CRM Team')
+                        .map(u => (
+                        <button
+                          key={u.id}
+                          onClick={() => {
+                            setShowUserDropdown(false);
+                            setSelectedImpersonateTeam(null);
+                            onSwitchUser(u.id);
+                          }}
+                          className="w-full flex items-center space-x-2 px-2 py-1.5 rounded-lg hover:bg-amber-500/10 transition-all border border-transparent hover:border-amber-500/20"
+                        >
+                          <img src={u.photo} className="w-5 h-5 rounded-md object-cover" alt="" />
+                          <div className="text-left flex-1 min-w-0">
+                            <div className="text-[11px] font-bold text-slate-200 truncate">{u.name}</div>
+                            <div className="text-[9px] text-slate-400 truncate">{u.role}</div>
+                          </div>
+                        </button>
+                      ))}
+                      {allUsers.filter(u => u.role !== 'Super User').filter(u => selectedImpersonateTeam === 'CRM' ? u.team === 'CRM Team' : u.team !== 'CRM Team').length === 0 && (
+                        <div className="text-xs text-slate-500 text-center py-2">No users found.</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="py-2">
                 <button

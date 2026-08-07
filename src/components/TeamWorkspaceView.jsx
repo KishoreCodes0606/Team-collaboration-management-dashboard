@@ -27,7 +27,8 @@ export default function TeamWorkspaceView({
   onOpenCreateTask,
   onReviewTask
 }) {
-  const normalMembers = teamMembers.filter(m => m.role !== "Project Manager");
+  const normalMembers = teamMembers.filter(m => m.role !== "Project Manager" && m.role !== "Super User" && m.role !== "Team Leader");
+  const teamLeaders = teamMembers.filter(m => m.role === "Team Leader");
   const selectedMember = teamMembers.find(m => m.id === selectedMemberId);
 
   // If a specific team member workspace is currently selected:
@@ -99,7 +100,68 @@ export default function TeamWorkspaceView({
         </button>
       </div>
 
+      {/* Team Leaders Section */}
+      {teamLeaders.length > 0 && (
+        <div className="mb-8">
+          <h2 className="text-lg font-bold text-slate-100 mb-4 border-b border-slate-800 pb-2">Leadership Team</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {teamLeaders.map(member => {
+              const memberTasks = tasks.filter(t => t.assignedTo === member.id);
+              const completedCount = memberTasks.filter(t => t.status === "Completed").length;
+              const pendingCount = memberTasks.filter(t => t.status !== "Completed").length;
+              const progressPercentage = memberTasks.length > 0 
+                ? Math.round((completedCount / memberTasks.length) * 100) 
+                : 0;
+
+              return (
+                <div 
+                  key={member.id}
+                  onClick={() => setSelectedMemberId(member.id)}
+                  className="bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl p-6 border border-cyan-500/30 hover:border-cyan-500 transition-all flex flex-col justify-between space-y-4 group relative overflow-hidden cursor-pointer shadow-lg shadow-cyan-500/10"
+                >
+                  <div className="space-y-4">
+                    {/* Header Profile */}
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center space-x-3.5">
+                        <img 
+                          src={member.photo} 
+                          alt={member.name}
+                          className={`w-14 h-14 rounded-2xl object-cover ring-2 ring-cyan-400 group-hover:scale-105 transition-transform ${member.name === "Utsav Kishore Ojha" ? "object-top scale-110" : ""}`}
+                        />
+                        <div>
+                          <h3 className="font-extrabold text-base text-white group-hover:text-cyan-300 transition-colors">
+                            {member.name}
+                          </h3>
+                          <div className="text-xs text-cyan-400 font-bold uppercase tracking-wider mt-0.5">{member.role}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-1 bg-amber-500/10 text-amber-400 px-2 py-1 rounded-lg border border-amber-500/20 text-xs font-bold">
+                        <Star className="w-3.5 h-3.5 fill-amber-400" />
+                        <span>{member.rating}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pt-4 border-t border-slate-800/80">
+                    <div className="flex items-center justify-between text-xs mb-2">
+                      <span className="text-slate-400 font-medium">Task Throughput</span>
+                      <span className="font-bold text-cyan-400">{progressPercentage}%</span>
+                    </div>
+                    <div className="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden">
+                      <div 
+                        className="bg-gradient-to-r from-cyan-500 to-blue-500 h-1.5 rounded-full" 
+                        style={{ width: `${progressPercentage}%` }}
+                      ></div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Member Cards */}
+      <h2 className="text-lg font-bold text-slate-100 mb-4 border-b border-slate-800 pb-2">Network Personnel</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {normalMembers.map(member => {
           const memberTasks = tasks.filter(t => t.assignedTo === member.id);

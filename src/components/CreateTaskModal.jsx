@@ -37,7 +37,7 @@ export default function CreateTaskModal({ isOpen, onClose, teamMembers, onCreate
         <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
           <div className="flex items-center space-x-2">
             <Sparkles className="w-5 h-5 text-cyan-400" />
-            <h2 className="font-bold text-base text-slate-100">Assign New AI SEO Task</h2>
+            <h2 className="font-bold text-base text-slate-100">Assign New Task</h2>
           </div>
           <button onClick={onClose} className="p-1 text-slate-400 hover:text-white rounded-lg">
             <X className="w-5 h-5" />

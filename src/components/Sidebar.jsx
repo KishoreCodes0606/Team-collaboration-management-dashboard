@@ -28,14 +28,18 @@ export default function Sidebar({
   isPrivacyMode
 }) {
   const isManager = currentUser.role === "Project Manager" || currentUser.role === "Team Leader";
+  const isSuperUser = currentUser.role === "Super User";
 
   const teamManagementItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "my-tasks", label: "My Tasks", icon: CheckSquare },
+    { id: "my-tasks", label: isSuperUser ? "Assigned Tasks" : "My Tasks", icon: CheckSquare },
     { id: "board", label: "Project Board", icon: Kanban },
     ...(isManager ? [
       { id: "team-workspace", label: "Team Workspace", icon: Users },
       { id: "submissions", label: "Submissions & Reviews", icon: FileCheck, badge: pendingReviewsCount }
+    ] : []),
+    ...(isSuperUser ? [
+      { id: "team-workspace", label: "Core Workspace", icon: Users },
     ] : []),
     { id: "analytics", label: "Reports & Analytics", icon: BarChart3 },
     { id: "notifications", label: "Notifications", icon: Bell, badge: unreadNotificationsCount },
@@ -55,7 +59,7 @@ export default function Sidebar({
           </div>
           <div>
             <div className="font-extrabold text-base bg-gradient-to-r from-white via-slate-200 to-cyan-300 bg-clip-text text-transparent tracking-tight">
-              TN AI OS
+              {isSuperUser ? "TN NEXORA" : "TN AI OS"}
             </div>
             <div className="text-[10px] text-slate-400 font-mono tracking-wide flex items-center space-x-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-ping"></span>

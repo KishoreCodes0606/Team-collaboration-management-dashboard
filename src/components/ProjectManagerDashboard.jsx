@@ -25,7 +25,7 @@ export default function ProjectManagerDashboard({
   onReviewTask,
   onViewTaskDetail
 }) {
-  const normalMembers = teamMembers.filter(m => m.role !== "Project Manager" && m.role !== "Team Leader");
+  const normalMembers = teamMembers.filter(m => m.role !== "Project Manager" && m.role !== "Team Leader" && m.role !== "Super User");
 
   const totalTasks = tasks.length;
   const completedTasks = tasks.filter(t => t.status === "Completed").length;

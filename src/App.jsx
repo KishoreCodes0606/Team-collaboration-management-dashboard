@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import ProjectManagerDashboard from './components/ProjectManagerDashboard';
+import SuperUserDashboard from './components/SuperUserDashboard';
 import TeamMemberDashboard from './components/TeamMemberDashboard';
 import TaskBoard from './components/TaskBoard';
 import TaskList from './components/TaskList';
@@ -11,6 +12,7 @@ import ActivityFeed from './components/ActivityFeed';
 import NotificationsPanel from './components/NotificationsPanel';
 import ProfileView from './components/ProfileView';
 import LoginPage from './components/LoginPage';
+import SuperUserPersonalDashboard from './components/SuperUserPersonalDashboard';
 
 // AI SEO Tool Modules
 import IntelligenceOverviewModule from './components/seo/IntelligenceOverviewModule';
@@ -45,7 +47,7 @@ import {
 export default function App() {
   // Application State
   const [teamMembers, setTeamMembers] = useState(() => {
-    const saved = localStorage.getItem('tn_team_members_v7');
+    const saved = localStorage.getItem('tn_team_members_v12');
     if (saved) {
       const parsed = JSON.parse(saved);
       return parsed.map(m => {
@@ -78,6 +80,7 @@ export default function App() {
   });
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [impersonatorId, setImpersonatorId] = useState(null);
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMemberId, setSelectedMemberId] = useState(null);
@@ -127,7 +130,7 @@ export default function App() {
 
   // Persistent storage handlers
   useEffect(() => {
-    localStorage.setItem('tn_team_members_v7', JSON.stringify(teamMembers));
+    localStorage.setItem('tn_team_members_v12', JSON.stringify(teamMembers));
   }, [teamMembers]);
 
   useEffect(() => {
@@ -166,7 +169,7 @@ export default function App() {
     localStorage.setItem('tn_audit_logs_v1', obfuscateStorage(auditLogs));
   }, [auditLogs]);
 
-  const currentUser = teamMembers.find(m => m.id === currentUserId) || teamMembers[0];
+  const currentUser = teamMembers.find(m => m.id === (currentUserId === 'user-boss-personal' ? 'user-boss' : currentUserId)) || teamMembers[0];
   const isManager = currentUser.role === "Project Manager" || currentUser.role === "Team Leader";
 
   const showToast = (message, type = 'success') => {
@@ -185,7 +188,8 @@ export default function App() {
     setIsLoggedIn(true);
     setIsLocked(false);
     setCurrentTab('dashboard');
-    const user = teamMembers.find(m => m.id === userId);
+    const user = teamMembers.find(m => m.id === (userId === 'user-boss-personal' ? 'user-boss' : userId));
+    setImpersonatorId(null);
     logAuditEvent('USER_LOGIN', 'SUCCESS', `User ${user?.name} logged into dashboard session.`);
     showToast(`Welcome back, ${user?.name}! (${user?.role})`);
   };
@@ -198,6 +202,11 @@ export default function App() {
   };
 
   const handleSwitchUser = (userId) => {
+    if (currentUser.role === 'Super User' && userId !== 'user-boss' && userId !== 'user-boss-personal') {
+      setImpersonatorId(currentUserId);
+    } else if (userId === 'user-boss' || userId === 'user-boss-personal') {
+      setImpersonatorId(null);
+    }
     setCurrentUserId(userId);
     setSelectedMemberId(null);
     const user = teamMembers.find(m => m.id === userId);
@@ -521,6 +530,7 @@ export default function App() {
             currentUser={currentUser}
             allUsers={teamMembers}
             onSwitchUser={handleSwitchUser}
+            impersonatorId={impersonatorId}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             notifications={notifications}
@@ -536,7 +546,37 @@ export default function App() {
           <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
             {/* Operations & Team Management Tabs */}
             {currentTab === 'dashboard' && (
-              isManager ? (
+              currentUserId === 'user-boss-personal' ? (
+                <SuperUserPersonalDashboard 
+                  currentUser={currentUser}
+                  teamMembers={teamMembers}
+                  tasks={filteredTasks}
+                  onInspectMember={(memberId) => {
+                    setSelectedMemberId(memberId);
+                    setCurrentTab('team-workspace');
+                  }}
+                  onOpenCreateTask={() => setIsCreateTaskOpen(true)}
+                  onReviewTask={(t) => setReviewTask(t)}
+                  onViewTaskDetail={(t) => setDetailTask(t)}
+                />
+              ) : currentUser.role === 'Super User' ? (
+                <SuperUserDashboard 
+                  currentUser={currentUser}
+                  teamMembers={teamMembers}
+                  tasks={filteredTasks}
+                  auditLogs={auditLogs}
+                  isPrivacyMode={isPrivacyMode}
+                  onTogglePrivacyMode={handleTogglePrivacyMode}
+                  onOpenSecurityCenter={() => setIsSecurityCenterOpen(true)}
+                  onInspectMember={(memberId) => {
+                    setSelectedMemberId(memberId);
+                    setCurrentTab('team-workspace');
+                  }}
+                  onOpenCreateTask={() => setIsCreateTaskOpen(true)}
+                  onReviewTask={(t) => setReviewTask(t)}
+                  onViewTaskDetail={(t) => setDetailTask(t)}
+                />
+              ) : isManager ? (
                 <ProjectManagerDashboard 
                   currentUser={currentUser}
                   teamMembers={teamMembers}

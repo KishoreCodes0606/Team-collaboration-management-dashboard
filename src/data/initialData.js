@@ -1,5 +1,18 @@
 export const INITIAL_TEAM = [
   {
+    id: "user-boss",
+    name: "Tactical",
+    role: "Super User",
+    assignedModule: "System Administration",
+    email: "boss@company.com",
+    password: "boss123",
+    team: "Management",
+    photo: "/profile-sir.png",
+    rating: 5.0,
+    badges: ["👑 Super Admin"],
+    workspaceAccess: "full"
+  },
+  {
     id: "user-pm",
     name: "Utsav Kishore Ojha",
     role: "Team Leader",
@@ -62,6 +75,58 @@ export const INITIAL_TEAM = [
     photo: "/profile-nandani.png",
     rating: 4.8,
     badges: ["⭐ Rising Star"],
+    workspaceAccess: "member"
+  },
+  {
+    id: "user-crm-1",
+    name: "Prem Kumar",
+    role: "Backend Developer",
+    assignedModule: "CRM Dashboard",
+    email: "prem.kumar@tnai.os",
+    password: "password123",
+    team: "Team CRM",
+    photo: "/profile-prem.jpeg",
+    rating: 4.8,
+    badges: ["⭐ Rising Star"],
+    workspaceAccess: "member"
+  },
+  {
+    id: "user-crm-2",
+    name: "Akash Kumar",
+    role: "Backend Engineer",
+    assignedModule: "CRM API",
+    email: "akash.kumar@tnai.os",
+    password: "password123",
+    team: "Team CRM",
+    photo: "/profile-akash.jpeg",
+    rating: 4.6,
+    badges: ["💡 Problem Solver"],
+    workspaceAccess: "member"
+  },
+  {
+    id: "user-crm-3",
+    name: "Mansi Kumari",
+    role: "QA Engineer",
+    assignedModule: "CRM Automation",
+    email: "mansi.kumari@tnai.os",
+    password: "password123",
+    team: "Team CRM",
+    photo: "/profile-mansi.jpeg",
+    rating: 4.9,
+    badges: ["🔍 Bug Hunter"],
+    workspaceAccess: "member"
+  },
+  {
+    id: "user-crm-4",
+    name: "Sana",
+    role: "Data Analyst",
+    assignedModule: "CRM Analytics",
+    email: "sana@tnai.os",
+    password: "password123",
+    team: "Team CRM",
+    photo: "/profile-sana.jpeg",
+    rating: 4.7,
+    badges: ["📊 Data Wizard"],
     workspaceAccess: "member"
   }
 ];

@@ -16,13 +16,18 @@ import {
 } from 'lucide-react';
 
 export default function LoginPage({ allUsers, onLogin }) {
-  const [activeTab, setActiveTab] = useState('leader'); // 'leader' | 'member'
+  const [activeTab, setActiveTab] = useState('leader'); // 'leader' | 'member' | 'superuser'
+  const [bossPassword, setBossPassword] = useState(() => {
+    const saved = localStorage.getItem('tn_boss_password');
+    return saved || 'boss123';
+  });
+  
   const [selectedMemberId, setSelectedMemberId] = useState(
     allUsers.find(u => u.role !== "Project Manager" && u.role !== "Team Leader")?.id || ''
   );
 
   const pmUser = allUsers.find(u => u.role === "Project Manager" || u.role === "Team Leader") || allUsers[0];
-  const memberUsers = allUsers.filter(u => u.role !== "Project Manager" && u.role !== "Team Leader");
+  const memberUsers = allUsers.filter(u => u.role !== "Project Manager" && u.role !== "Team Leader" && u.role !== "Super User");
   const currentMember = memberUsers.find(m => m.id === selectedMemberId) || memberUsers[0];
 
   const [leaderEmail, setLeaderEmail] = useState('');
@@ -66,6 +71,15 @@ export default function LoginPage({ allUsers, onLogin }) {
     }
     setErrorMsg('');
     setSuccessMsg('');
+
+    if (activeTab === 'superuser') {
+      if (password === bossPassword) {
+        onLogin('user-boss');
+      } else {
+        setErrorMsg('Invalid Super User passcode.');
+      }
+      return;
+    }
 
     const targetUser = activeTab === 'leader' ? pmUser : currentMember;
     
@@ -111,15 +125,33 @@ export default function LoginPage({ allUsers, onLogin }) {
   const handleFinishReset = () => {
     setIsForgotModalOpen(false);
     setResetStep(1);
+
+    if (recoveryEmail === 'boss@company.com') {
+      localStorage.setItem('tn_boss_password', newResetPassword);
+      setBossPassword(newResetPassword);
+    }
+
     setSuccessMsg('Password reset successfully! You can now log in with your new passcode.');
   };
 
   const handleChangePasswordSubmit = (e) => {
     e.preventDefault();
     if (newPassword !== confirmNewPassword) {
+      setIsChangeModalOpen(false);
       setErrorMsg('New passwords do not match!');
       return;
     }
+
+    if (changeUserEmail === 'boss@company.com') {
+      if (oldPassword !== bossPassword) {
+        setIsChangeModalOpen(false);
+        setErrorMsg('Current password is incorrect!');
+        return;
+      }
+      localStorage.setItem('tn_boss_password', newPassword);
+      setBossPassword(newPassword);
+    }
+
     setIsChangeModalOpen(false);
     setOldPassword('');
     setNewPassword('');
@@ -143,7 +175,7 @@ export default function LoginPage({ allUsers, onLogin }) {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight bg-gradient-to-r from-white via-slate-100 to-cyan-300 bg-clip-text text-transparent">
-              TN AI OS — Task Portal
+              TN NEXORA - TASK PORTAL
             </h1>
             <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto font-medium">
               Select your portal to enter the AI SEO Task Monitoring Platform
@@ -178,6 +210,19 @@ export default function LoginPage({ allUsers, onLogin }) {
             <Users className={`w-4 h-4 ${activeTab === 'member' ? 'text-purple-400' : 'text-slate-500'}`} />
             <span>Team Member Section</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab('superuser')}
+            className={`py-3 px-4 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center space-x-2 col-span-2 ${
+              activeTab === 'superuser'
+                ? "bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/50 text-amber-300 shadow-lg shadow-amber-500/10"
+                : "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
+            }`}
+          >
+            <UserCheck className={`w-4 h-4 ${activeTab === 'superuser' ? 'text-amber-400' : 'text-slate-500'}`} />
+            <span>Super User Panel</span>
+          </button>
         </div>
 
         {/* Messages */}
@@ -196,8 +241,71 @@ export default function LoginPage({ allUsers, onLogin }) {
 
         {/* Login Form */}
         <form onSubmit={handleSubmitLogin} method="POST" className="space-y-5">
-          {activeTab === 'leader' ? (
-            /* TEAM LEADER SECTION (Utsav Kishore Ojha) */
+          {activeTab === 'superuser' ? (
+            <div className="space-y-4 animate-in fade-in duration-200">
+              <div className="bg-gradient-to-r from-amber-950/40 to-orange-950/40 border border-amber-500/40 p-4 rounded-2xl flex flex-col space-y-2 shadow-xl text-center">
+                 <div className="text-amber-400 font-extrabold text-sm flex items-center justify-center space-x-2">
+                   <UserCheck className="w-5 h-5" />
+                   <span>Super User Panel</span>
+                 </div>
+                 <p className="text-xs text-amber-200/60">Advanced access control for system administration.</p>
+              </div>
+              
+              <div>
+                <label className="block text-xs font-bold text-slate-200 mb-1.5 uppercase tracking-wider">
+                  Super User Profile
+                </label>
+                <div className="p-3.5 rounded-2xl border bg-amber-500/15 border-amber-500/50 shadow-md shadow-amber-500/10 flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 rounded-xl overflow-hidden ring-1 ring-amber-500/40 relative">
+                      <img src="/profile-sir.png" className="w-full h-full object-cover object-top scale-[1.1]" alt="Super User" />
+                    </div>
+                    <div className="text-xs font-extrabold text-slate-100">Tactical</div>
+                  </div>
+                  <span className="text-[10px] text-amber-300 font-semibold bg-amber-500/20 px-2.5 py-1 rounded-full border border-amber-500/30">
+                    Super User
+                  </span>
+                </div>
+              </div>
+              
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-200 uppercase tracking-wider">
+                    Super User Passcode
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecoveryEmail('boss@company.com');
+                      setIsForgotModalOpen(true);
+                    }}
+                    className="text-[11px] text-amber-400 hover:text-amber-300 font-semibold hover:underline"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    placeholder="Enter boss passcode"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-10 pr-10 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : activeTab === 'leader' ? (
+            /* TEAM LEADER SECTION */
             <div className="space-y-4 animate-in fade-in duration-200">
               <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-950/40 border border-cyan-500/40 p-4 rounded-2xl flex items-center space-x-4 shadow-xl">
                 <div className="w-14 h-14 rounded-full overflow-hidden ring-2 ring-cyan-400/80 shadow-lg shrink-0 relative bg-slate-950">
@@ -214,7 +322,32 @@ export default function LoginPage({ allUsers, onLogin }) {
                     <ShieldCheck className="w-4 h-4 text-cyan-400 inline" />
                   </div>
                   <div className="text-xs font-semibold text-cyan-400 mt-0.5">
-                    Team Leader
+                    Team Leader • Team AI SEO
+                  </div>
+                </div>
+
+                <span className="text-[10px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full font-bold">
+                  LEADER PORTAL
+                </span>
+              </div>
+
+              {/* TEAM LEADER SECTION (Koustav Ray) */}
+              <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-950/40 border border-cyan-500/40 p-4 rounded-2xl flex items-center space-x-4 shadow-xl">
+                <div className="w-14 h-14 rounded-full overflow-hidden ring-2 ring-cyan-400/80 shadow-lg shrink-0 relative bg-slate-950">
+                  <img 
+                    src="/profile-koustav.jpeg" 
+                    alt="Koustav Ray" 
+                    className="w-full h-full object-cover object-top scale-[1.3] translate-y-0.5"
+                  />
+                </div>
+
+                <div className="flex-1">
+                  <div className="text-base font-extrabold text-white flex items-center space-x-2">
+                    <span className="tracking-tight">Koustav Ray</span>
+                    <ShieldCheck className="w-4 h-4 text-cyan-400 inline" />
+                  </div>
+                  <div className="text-xs font-semibold text-cyan-400 mt-0.5">
+                    Team Leader • Team CRM
                   </div>
                 </div>
 
@@ -395,7 +528,8 @@ export default function LoginPage({ allUsers, onLogin }) {
             <button
               type="button"
               onClick={() => {
-                setChangeUserEmail(activeTab === 'leader' ? leaderEmail : currentMember?.email || '');
+                const targetEmail = activeTab === 'superuser' ? 'boss@company.com' : activeTab === 'leader' ? leaderEmail : currentMember?.email || '';
+                setChangeUserEmail(targetEmail);
                 setIsChangeModalOpen(true);
               }}
               className="text-[11px] text-slate-400 hover:text-slate-200 font-medium hover:underline flex items-center space-x-1"
@@ -405,20 +539,36 @@ export default function LoginPage({ allUsers, onLogin }) {
             </button>
           </div>
 
-          {/* Submit Button */}
           <button
             type="submit"
             className={`w-full py-3.5 rounded-2xl font-extrabold text-xs shadow-xl transition-all flex items-center justify-center space-x-2 hover:scale-[1.01] active:scale-95 ${
-              activeTab === 'leader'
+              activeTab === 'superuser'
+                ? "bg-slate-900 border border-amber-500/50 text-amber-400 shadow-amber-500/10 hover:bg-slate-800"
+                : activeTab === 'leader'
                 ? "bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 text-white shadow-cyan-500/25"
                 : "bg-gradient-to-r from-purple-600 via-cyan-600 to-blue-600 text-white shadow-purple-500/25"
             }`}
           >
             <span>
-              Enter {activeTab === 'leader' ? 'Team Leader Workspace' : `${currentMember?.name}'s Workspace`}
+              {activeTab === 'superuser' 
+                ? 'Enter as Super User'
+                : activeTab === 'leader' 
+                  ? 'Enter Team Leader Workspace' 
+                  : `Enter ${currentMember?.name}'s Workspace`}
             </span>
             <ArrowRight className="w-4 h-4" />
           </button>
+          
+          {activeTab === 'superuser' && (
+            <button
+              type="button"
+              onClick={() => onLogin('user-boss-personal')}
+              className="w-full py-3.5 mt-3 rounded-2xl font-extrabold text-xs shadow-xl transition-all flex items-center justify-center space-x-2 hover:scale-[1.01] active:scale-95 bg-slate-900 border border-amber-500/50 text-amber-400 shadow-amber-500/10 hover:bg-slate-800"
+            >
+              <span>Enter into Super User Dashboard</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
         </form>
 
         <div className="text-center text-[10px] text-slate-500 pt-2 border-t border-slate-800/60 font-mono">
