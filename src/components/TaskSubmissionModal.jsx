@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { X, Send, Upload, Paperclip, AlertTriangle, FileText } from 'lucide-react';
+import { X, Send, Upload, AlertTriangle, FileText } from 'lucide-react';
+import useModalKeyboard from '../hooks/useModalKeyboard';
 
 export default function TaskSubmissionModal({ isOpen, onClose, task, onSubmitWork }) {
   const [notes, setNotes] = useState(task?.submissionNotes || '');
   const [blockers, setBlockers] = useState(task?.blockers || '');
   const [attachedFiles, setAttachedFiles] = useState(task?.files || []);
+  const panelRef = useModalKeyboard({ isOpen, onClose });
 
   if (!isOpen || !task) return null;
 
@@ -33,7 +35,7 @@ export default function TaskSubmissionModal({ isOpen, onClose, task, onSubmitWor
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+      <div ref={panelRef} className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
           <div className="flex items-center space-x-2">

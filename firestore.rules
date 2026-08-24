@@ -1,0 +1,272 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Spark-plan (function-free) rules.
+    //
+    // No Cloud Functions run in this architecture, so every capability that
+    // used to live in functions/index.js moved into the client + these rules:
+    //   - Roles live in teamMembers/{uid}.role (NOT custom claims) and are read
+    //     here via get() on each evaluation.
+    //   - First-user bootstrap: the user whose email matches
+    //     orgSecurityConfig/admin.email signs up as super_user; everyone else
+    //     signs up as team_member. Create orgSecurityConfig/admin BEFORE the
+    //     first signup (the emulator seed does this automatically).
+    //   - Activities / notifications / audit logs are written directly by the
+    //     client under the constraints below (client-side integrity only —
+    //     the price of not paying for Cloud Functions).
+    //
+    // TEAM LAYER (privacy between teams):
+    //   - teams/{teamId} is the source of truth for team names + managers,
+    //     managed by the super user only.
+    //   - Every member, task and activity carries teamId. Reads are scoped:
+    //     super_user sees everything; everyone else sees ONLY their own team.
+    //     Managers manage their own team; members see their own team's data.
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    // The signed-in user's own member doc (role + team live here, not the token).
+    function memberData() {
+      return get(/databases/$(database)/documents/teamMembers/$(request.auth.uid)).data;
+    }
+    function memberRole() {
+      return memberData().role;
+    }
+    function myTeamId() {
+      return memberData().teamId;
+    }
+    function isSuperUser() { return isSignedIn() && memberRole() == 'super_user'; }
+    function isManager()   { return isSignedIn() && memberRole() in ['super_user', 'project_manager']; }
+    // Only team_member may punch the clock — leaders and super users OBSERVE
+    // attendance, they never check in/out (enforced at the DB level so the
+    // frontend can't drift).
+    function isMember()    { return isSignedIn() && memberRole() == 'team_member'; }
+    // Leader (own team) or super user (any team) records an EXCUSED absence
+    // for a member: one doc per day (same `date_uid` docId + exists guard),
+    // excused=true and NO check-in fields — so the punch clock stays
+    // member-only and no fake hours can ride along. The target must be another
+    // member, and the doc's teamId must match the member's real team.
+    function isExcusedCreate(docId) {
+      return ('excused' in request.resource.data) && request.resource.data.excused == true &&
+        request.resource.data.checkInAt == null &&
+        request.resource.data.lockedMinutes == 0 &&
+        request.resource.data.activeMinutes == 0 &&
+        !isSelf(request.resource.data.uid) &&
+        docId == request.resource.data.date + '_' + request.resource.data.uid &&
+        !exists(/databases/$(database)/documents/attendance/$(docId)) &&
+        get(/databases/$(database)/documents/teamMembers/$(request.resource.data.uid)).data.teamId == request.resource.data.teamId &&
+        (isSuperUser() || request.resource.data.teamId == myTeamId());
+    }
+    // Can the signed-in user touch data belonging to team {targetTeamId}?
+    // Null/empty teamId never matches, so unassigned users stay isolated.
+    function inMyTeam(targetTeamId) {
+      return isSignedIn() && myTeamId() != null && targetTeamId == myTeamId();
+    }
+    // The task's assignee must actually belong to the task's team — a manager
+    // cannot assign a task to a member of another team.
+    function isTaskAssigneeInTeam(taskData) {
+      return taskData.keys().hasAny(['assignedTo', 'teamId']) &&
+        get(/databases/$(database)/documents/teamMembers/$(taskData.assignedTo)).data.teamId == taskData.teamId;
+    }
+
+    // Bootstrap: the owner's email (set once, in console or via the seed script).
+    function adminEmail() {
+      return get(/databases/$(database)/documents/orgSecurityConfig/admin).data.email;
+    }
+    function isAdminSignup() {
+      // exists() guard: if the admin doc hasn't been created yet, everyone
+      // signs up as team_member instead of hard-failing the whole create.
+      return isSignedIn() && exists(/databases/$(database)/documents/orgSecurityConfig/admin) &&
+        request.auth.token.email == adminEmail();
+    }
+
+    function isTaskParticipant(uid, taskData) {
+      return taskData.assignedTo == uid || taskData.assignedBy == uid;
+    }
+    // Can {uid} (the recipient path segment) receive this notification?
+    // Everyone may notify themselves; otherwise both sender and recipient must
+    // be participants of the referenced task (e.g. submission -> manager,
+    // review -> assignee) — no off-task spam.
+    function canCreateNotification(uid, data) {
+      // self-note, or both sender and recipient are participants of the task
+      return isSelf(uid) ||
+        (data.keys().hasAll(['relatedTaskId']) &&
+         isTaskParticipant(request.auth.uid,
+           get(/databases/$(database)/documents/tasks/$(data.relatedTaskId)).data) &&
+         isTaskParticipant(uid,
+           get(/databases/$(database)/documents/tasks/$(data.relatedTaskId)).data));
+    }
+
+    match /orgSecurityConfig/{orgId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperUser();
+    }
+
+    // Teams: names/descriptions/managers. Super user administers; members may
+    // only read their own team's doc.
+    match /teams/{teamId} {
+      allow read: if isSuperUser() || inMyTeam(teamId);
+      allow create: if isSuperUser();
+      allow update: if isSuperUser();
+      allow delete: if isSuperUser();
+    }
+
+    // Attendance / punch-clock: one doc per member per day (docId `date_uid`,
+    // so a second check-in for the same day is structurally impossible). ONLY
+    // team_member-role users may create attendance docs (check in) — leaders
+    // and super users observe but never punch the clock. Members write their
+    // own check-in, break minutes and check-out; managers read only their own
+    // team's attendance, super user everything. The `date` field is the
+    // member's local 4 AM day bucket (client-provided) — identity, one-per-day
+    // and team integrity are enforced here; wall-clock honesty is client-side
+    // trust (same documented Spark tradeoff as audit logs).
+    match /attendance/{docId} {
+      // `resource == null` guard: checkIn reads today's doc BEFORE creating it
+      // (getDoc on a missing doc), and the rules engine evaluates the read rule
+      // against null resource — accessing .data would throw a Null value error.
+      allow read: if resource == null || isSelf(resource.data.uid) || isSuperUser() || inMyTeam(resource.data.teamId);
+      // Two create paths: (1) the member's own daily check-in (punch clock,
+      // member-role only — excused flag is rejected here so a member can't
+      // excuse their own absence); (2) a leader/super recording an EXCUSED
+      // absence for a member of a team they manage (no check-in fields).
+      allow create: if
+        (isMember() && isSelf(request.resource.data.uid) &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.teamId == myTeamId() &&
+          !('excused' in request.resource.data) &&
+          // docId must be exactly `date_uid` — a second check-in for the same
+          // day is the SAME doc (update, not create), and addDoc/auto-IDs
+          // can't mint a second record, so one-per-day is structural.
+          docId == request.resource.data.date + '_' + request.resource.data.uid &&
+          !exists(/databases/$(database)/documents/attendance/$(docId))) ||
+        (isManager() && isExcusedCreate(docId));
+      allow update: if isSelf(resource.data.uid) || isSuperUser();
+      // Managers may only delete excused-absence docs (removing the excuse);
+      // real punch-clock docs are super-user-only, so a leader can't tamper
+      // with the record.
+      allow delete: if isSuperUser() || (isManager() && inMyTeam(resource.data.teamId) && ('excused' in resource.data) && resource.data.excused == true);
+    }
+
+    match /teamMembers/{uid} {
+      // Privacy layer: super user sees all; everyone else sees only members of
+      // their own team (plus themselves, which is implied by same-team).
+      allow read: if isSuperUser() || isSelf(uid) || inMyTeam(resource.data.teamId);
+      // Self-registration on signup (replaces the onUserCreated auth trigger).
+      // The role the client may claim is pinned: the admin-email bootstrap for
+      // super_user, team_member by default, OR the role on an admin-created
+      // pendingMembers invite (invites are super-user-authored, so the role and
+      // teamId are trusted). A normal signup CANNOT write super_user for itself
+      // and CANNOT claim another team — uninvited signups land teamId ''.
+      allow create: if isSelf(uid) &&
+        !exists(/databases/$(database)/documents/teamMembers/$(uid)) &&
+        (
+          (isAdminSignup() && request.resource.data.role == 'super_user') ||
+          (!isAdminSignup() && request.resource.data.role == 'team_member' &&
+            (!request.resource.data.keys().hasAny(['teamId']) || request.resource.data.teamId == '')) ||
+          (exists(/databases/$(database)/documents/pendingMembers/$(request.auth.token.email)) &&
+           request.resource.data.role ==
+             get(/databases/$(database)/documents/pendingMembers/$(request.auth.token.email)).data.role &&
+           request.resource.data.role in ['project_manager', 'team_member'] &&
+           request.resource.data.teamId ==
+             get(/databases/$(database)/documents/pendingMembers/$(request.auth.token.email)).data.teamId)
+        );
+      // Self-update only touches display fields (never role or teamId); managers
+      // may only append ratingHistory to members OF THEIR OWN TEAM; super_users
+      // may change anything EXCEPT their OWN role — a lone super user demoting
+      // themselves would leave the system with nobody able to promote them back
+      // (roles are super-user-only writes), so self-demotion is a hard lockout.
+      allow update: if (isSuperUser() &&
+          !(isSelf(uid) && request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']))) ||
+        (isSelf(uid) && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'avatarUrl', 'photo', 'badges', 'status', 'updatedAt'])) ||
+        (isManager() && inMyTeam(resource.data.teamId) &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['ratingHistory', 'updatedAt']));
+      // Same lone-super-user principle: deleting your own member doc is an
+      // unrecoverable lockout (rules gate all access on the member record), so
+      // self-delete is forbidden even for super users.
+      allow delete: if isSuperUser() && !isSelf(uid);
+    }
+
+    match /tasks/{taskId} {
+      // Tasks are team-scoped: super user sees all, everyone else only their
+      // own team's tasks (members can still only update ones assigned to them).
+      // `resource == null` guard: the rules engine evaluates list read rules
+      // against a null resource during query validation (a list has no single
+      // doc), so dereferencing .data.teamId directly would throw a Null/undefined
+      // error — same fix as the attendance rule.
+      allow read: if resource == null || isSuperUser() || inMyTeam(resource.data.teamId);
+      allow create: if (isSuperUser() || (isManager() && request.resource.data.teamId == myTeamId())) &&
+        isTaskAssigneeInTeam(request.resource.data);
+      // team member can update status/submission/blockers on tasks assigned to
+      // them in their own team; manager can update anything in their team (review,
+      // reassignment)
+      allow update: if isSuperUser() ||
+        (isManager() && resource.data.teamId == myTeamId()) ||
+        (isSelf(resource.data.assignedTo) && inMyTeam(resource.data.teamId) &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['status', 'submission', 'blockers', 'updatedAt']));
+      allow delete: if isSuperUser();
+    }
+
+    match /activities/{activityId} {
+      // Activity feeds are team-scoped too. `resource == null` guard: list
+      // reads are validated against a null resource (see tasks rule).
+      allow read: if resource == null || isSuperUser() || inMyTeam(resource.data.teamId);
+      // Written by clients as part of the same action (replaces the onTaskWrite
+      // Firestore trigger). Create-only: existing entries are immutable, and the
+      // writer may only post into their own team's feed.
+      allow create: if isSignedIn() &&
+        (isSuperUser() || request.resource.data.teamId == myTeamId());
+      allow update, delete: if false;
+    }
+
+    match /notifications/{uid}/items/{notifId} {
+      allow read: if isSelf(uid);
+      allow create: if isSignedIn() && canCreateNotification(uid, request.resource.data);
+      // owner may ONLY mark read (do NOT add a bare `allow update`)
+      allow update: if isSelf(uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isSelf(uid);
+    }
+
+    // Admin-authored member invites. The Spark plan has no Cloud Functions, so
+    // an admin cannot mint another person's Auth account from the client —
+    // instead they invite an email with a role/team, and the member activates
+    // it on their own first sign-in (signUp consumes the invite).
+    match /pendingMembers/{email} {
+      allow read: if isSuperUser() || (isSignedIn() && request.auth.token.email == email);
+      // invites are super-user-authored; a member may only consume (delete) theirs
+      allow create, update: if isSuperUser();
+      allow delete: if isSuperUser() || (isSignedIn() && request.auth.token.email == email);
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isSuperUser();
+      // Written directly by the client (replaces the auditLogEvent callable).
+      // Self-attributed and event-type whitelisted so users can only log their
+      // own real actions — forgeable by the actor, documented tradeoff.
+      allow create: if isSignedIn() &&
+        request.resource.data.actorUid == request.auth.uid &&
+        request.resource.data.eventType in [
+          'login', 'logout', 'lock', 'unlock', 'pin_verify_success', 'pin_verify_fail',
+          'role_change', 'privacy_mode_toggle', 'watermark_toggle', 'task_action'
+        ];
+      allow update, delete: if false;
+    }
+
+    match /userSecurityConfig/{uid} {
+      allow read: if isSelf(uid) || isSuperUser();
+      // PIN hashing is client-side (bcryptjs) on the Spark plan, so the owner
+      // may write their own config — including pinHash. Only the owner.
+      allow create, update: if isSelf(uid);
+      allow delete: if false;
+    }
+  }
+}

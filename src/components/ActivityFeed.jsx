@@ -1,20 +1,20 @@
 import React from 'react';
-import { Activity, CheckCircle2, AlertTriangle, Sparkles, Clock, Star, MessageSquare } from 'lucide-react';
+import { Activity, CheckCircle2, AlertTriangle, Sparkles, Star } from 'lucide-react';
+import SectionHeader from './ui/SectionHeader';
 
 export default function ActivityFeed({ activities }) {
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="glass-panel p-6 rounded-3xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-extrabold text-white flex items-center space-x-2">
-            <Activity className="w-5 h-5 text-cyan-400 animate-pulse" />
-            <span>Activity Timeline</span>
-          </h1>
-          <p className="text-xs text-slate-400">
-            Real-time chronological log of task assignments, submissions, manager reviews, and blocker alerts.
-          </p>
-        </div>
+        <SectionHeader
+          icon={Activity}
+          iconClass="text-cyan-400 animate-pulse"
+          title="Activity Timeline"
+          titleClass="text-xl font-extrabold text-white"
+          subtitle="Real-time chronological log of task assignments, submissions, manager reviews, and blocker alerts."
+          className=""
+        />
 
         <span className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-xl font-mono">
           {activities.length} Recent Events

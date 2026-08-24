@@ -1,14 +1,28 @@
-import React, { useState } from 'react';
-import { X, Sparkles, Plus, Calendar, Layers, User, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Sparkles } from 'lucide-react';
 import { MODULE_LIST } from '../data/initialData';
+import useModalKeyboard from '../hooks/useModalKeyboard';
 
 export default function CreateTaskModal({ isOpen, onClose, teamMembers, onCreateTask }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [assignedTo, setAssignedTo] = useState(teamMembers.find(m => m.role !== "Project Manager")?.id || '');
+  const [assignedTo, setAssignedTo] = useState('');
   const [module, setModule] = useState(MODULE_LIST[1]);
   const [priority, setPriority] = useState('High');
   const [deadline, setDeadline] = useState(new Date(Date.now() + 5*84000000).toISOString().split('T')[0]);
+
+  // The assignee default must be picked from the LIVE team list — teamMembers
+  // arrives asynchronously (scoped subscription), so a useState initializer would
+  // capture the pre-login fallback ids. Sync whenever the modal opens / list changes.
+  useEffect(() => {
+    if (isOpen && teamMembers.length) {
+      setAssignedTo(prev => {
+        if (prev && teamMembers.some(m => m.id === prev && m.role !== 'Project Manager' && m.role !== 'Team Leader')) return prev;
+        return teamMembers.find(m => m.role !== 'Project Manager' && m.role !== 'Team Leader')?.id || '';
+      });
+    }
+  }, [isOpen, teamMembers]);
+  const panelRef = useModalKeyboard({ isOpen, onClose });
 
   if (!isOpen) return null;
 
@@ -32,7 +46,7 @@ export default function CreateTaskModal({ isOpen, onClose, teamMembers, onCreate
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+      <div ref={panelRef} className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
           <div className="flex items-center space-x-2">
@@ -66,14 +80,14 @@ export default function CreateTaskModal({ isOpen, onClose, teamMembers, onCreate
                 onChange={(e) => setAssignedTo(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 focus:outline-none focus:border-cyan-500"
               >
-                {teamMembers.filter(m => m.role !== "Project Manager").map(m => (
+                {teamMembers.filter(m => m.role !== "Project Manager" && m.role !== "Team Leader").map(m => (
                   <option key={m.id} value={m.id}>{m.name} ({m.assignedModule})</option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">AI SEO Module *</label>
+              <label className="block text-slate-300 font-semibold mb-1">Module *</label>
               <select
                 value={module}
                 onChange={(e) => setModule(e.target.value)}

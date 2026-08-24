@@ -1,7 +1,9 @@
 import React from 'react';
-import { X, Calendar, User, Layers, Star, AlertTriangle, FileText, CheckCircle2, Clock } from 'lucide-react';
+import { X, Star, AlertTriangle, FileText } from 'lucide-react';
+import useModalKeyboard from '../hooks/useModalKeyboard';
 
 export default function TaskDetailModal({ isOpen, onClose, task, teamMembers, onStartTask, onSubmitTask, onReviewTask, isManager }) {
+  const panelRef = useModalKeyboard({ isOpen, onClose });
   if (!isOpen || !task) return null;
 
   const assignee = teamMembers.find(m => m.id === task.assignedTo);
@@ -10,7 +12,7 @@ export default function TaskDetailModal({ isOpen, onClose, task, teamMembers, on
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+      <div ref={panelRef} className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
           <div>
@@ -45,7 +47,7 @@ export default function TaskDetailModal({ isOpen, onClose, task, teamMembers, on
               </div>
             </div>
             <div>
-              <span className="text-slate-500 text-[10px] block">SEO Module</span>
+              <span className="text-slate-500 text-[10px] block">Module</span>
               <span className="font-medium text-cyan-300 truncate block mt-0.5">{task.module}</span>
             </div>
             <div>

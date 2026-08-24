@@ -1,4 +1,4 @@
-// Security & Privacy Utility Functions for TN AI SEO OS
+// Security & Privacy Utility Functions for TN NEXORA
 
 /**
  * Mask client domain name when Privacy Mode is enabled.
@@ -27,15 +27,6 @@ export function maskEmail(email, isPrivacyOn) {
 }
 
 /**
- * Mask financial currency amounts when Privacy Mode is enabled.
- * e.g., "$124,500" -> "$••••••"
- */
-export function maskCurrency(amount, isPrivacyOn) {
-  if (!isPrivacyOn || amount === undefined || amount === null) return amount;
-  return '$••••••';
-}
-
-/**
  * Mask API keys, tokens, or credentials when Privacy Mode is enabled.
  * e.g., "gsc-oauth-service-account" -> "gsc-••••••••••••"
  */
@@ -45,59 +36,5 @@ export function maskApiKey(key, isPrivacyOn) {
   return key.substring(0, 4) + '••••••••••••' + key.substring(key.length - 3);
 }
 
-/**
- * General text masking function.
- */
-export function maskText(text, isPrivacyOn, fallback = '••••••••') {
-  if (!isPrivacyOn || !text) return text;
-  return fallback;
-}
 
-/**
- * Lightweight Base64 Obfuscate for sensitive local storage data.
- */
-export function obfuscateStorage(data) {
-  try {
-    const json = JSON.stringify(data);
-    return btoa(unescape(encodeURIComponent(json)));
-  } catch (err) {
-    return JSON.stringify(data);
-  }
-}
 
-/**
- * Deobfuscate local storage data.
- */
-export function deobfuscateStorage(cipherText, fallback = null) {
-  if (!cipherText) return fallback;
-  try {
-    const json = decodeURIComponent(escape(atob(cipherText)));
-    return JSON.parse(json);
-  } catch (err) {
-    try {
-      return JSON.parse(cipherText);
-    } catch (e) {
-      return fallback;
-    }
-  }
-}
-
-/**
- * Create a structured audit log entry.
- */
-export function createAuditEntry(action, type = 'INFO', details = '', user = 'System') {
-  return {
-    id: `audit-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-    timestamp: new Date().toISOString(),
-    displayTime: new Date().toLocaleString([], { 
-      year: 'numeric', month: 'short', day: '2-digit', 
-      hour: '2-digit', minute: '2-digit', second: '2-digit' 
-    }),
-    user: typeof user === 'string' ? user : (user?.name || 'Unknown User'),
-    userRole: typeof user === 'object' ? (user?.role || 'User') : 'System',
-    action,
-    type, // 'INFO' | 'WARNING' | 'CRITICAL' | 'SUCCESS'
-    details,
-    ip: '192.168.1.104 (TLS 1.3 encrypted)'
-  };
-}

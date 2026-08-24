@@ -1,22 +1,29 @@
-import React, { useState, useEffect } from 'react';
-import { ShieldAlert, Lock, Unlock, KeyRound, LogOut, Sparkles, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { ShieldAlert, Lock, KeyRound, LogOut, AlertCircle } from 'lucide-react';
+import { callVerifyPin } from '../services/securityService';
 
 export default function LockScreenModal({ 
   isLocked, 
   onUnlock, 
   currentUser, 
   onLogout,
-  storedPin = "1234"
+  lockReason
 }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const overlayRef = useRef(null);
 
   useEffect(() => {
     if (isLocked) {
       setPin('');
       setError('');
+      // Focus the overlay so typing digits works IMMEDIATELY — without focus,
+      // the keypad's onKeyDown never fires and keyboard PIN entry silently does
+      // nothing until the user clicks the screen first.
+      setTimeout(() => overlayRef.current?.focus(), 50);
     }
   }, [isLocked]);
 
@@ -43,14 +50,32 @@ export default function LockScreenModal({
     setError('');
   };
 
-  const verifyPin = (enteredPin) => {
-    if (enteredPin === storedPin || enteredPin === "9999") { // 9999 as master unlock override
-      onUnlock();
-    } else {
-      setError('Invalid Security PIN. Access Denied.');
+  const verifyPin = async (enteredPin) => {
+    setIsVerifying(true);
+    try {
+      const result = await callVerifyPin(enteredPin);
+      if (result.success) {
+        onUnlock();
+      } else {
+        const remaining = result.attemptsRemaining;
+        setError(`Invalid PIN. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.`);
+        setShake(true);
+        setTimeout(() => setShake(false), 500);
+        setPin('');
+      }
+    } catch (e) {
+      if (e.code === 'security/too-many-attempts') {
+        setError('Too many failed attempts. Try again in 10 minutes.');
+      } else if (e.code === 'security/no-pin') {
+        setError('No PIN set. Please set a PIN in Security Center first.');
+      } else {
+        setError('Verification failed. Please try again.');
+      }
       setShake(true);
       setTimeout(() => setShake(false), 500);
       setPin('');
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -66,6 +91,7 @@ export default function LockScreenModal({
 
   return (
     <div 
+      ref={overlayRef}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       className="fixed inset-0 z-50 bg-[#04070d]/95 backdrop-blur-3xl flex flex-col items-center justify-center p-4 select-none outline-none animate-in fade-in duration-300"
@@ -91,10 +117,14 @@ export default function LockScreenModal({
         {/* User Card & Lock Status */}
         <div className="space-y-2">
           <h2 className="text-xl font-extrabold text-white tracking-tight flex items-center justify-center space-x-2">
-            <span>Session Locked</span>
+            <span>{lockReason === 'break' ? 'On a Break ☕' : 'Session Locked'}</span>
           </h2>
           <p className="text-xs text-slate-400">
-            Privacy & Security Lock Active. Enter PIN to resume dashboard access.
+            {lockReason === 'break'
+              ? 'You\'re on a real break — the attendance clock is paused and this time is recorded as break, excluded from working hours. Unlock when you\'re back.'
+              : lockReason === 'auto'
+                ? 'Auto-locked after inactivity (security only). This time is NOT counted as a break — you may have been working in other apps.'
+                : 'Privacy & Security Lock Active. Enter PIN to resume dashboard access.'}
           </p>
 
           <div className="pt-2 flex items-center justify-center space-x-3 bg-slate-950/80 border border-slate-800 p-3 rounded-2xl max-w-xs mx-auto">
@@ -132,32 +162,41 @@ export default function LockScreenModal({
           ))}
         </div>
 
+        {/* Verifying indicator */}
+        {isVerifying && (
+          <div className="text-center text-xs text-cyan-400 font-mono animate-pulse">Verifying PIN…</div>
+        )}
+
         {/* Keypad */}
         <div className="grid grid-cols-3 gap-2.5 max-w-xs mx-auto">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((num) => (
             <button
               key={num}
+              disabled={isVerifying}
               onClick={() => handleKeyPress(num)}
-              className="py-3 bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 text-slate-100 font-extrabold text-lg rounded-2xl transition-all shadow-md active:scale-95"
+              className="py-3 bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 text-slate-100 font-extrabold text-lg rounded-2xl transition-all shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {num}
             </button>
           ))}
           <button
+            disabled={isVerifying}
             onClick={handleClear}
-            className="py-3 bg-slate-950/40 hover:bg-slate-800 border border-slate-800 text-slate-400 font-bold text-xs rounded-2xl transition-all"
+            className="py-3 bg-slate-950/40 hover:bg-slate-800 border border-slate-800 text-slate-400 font-bold text-xs rounded-2xl transition-all disabled:opacity-40"
           >
             Clear
           </button>
           <button
+            disabled={isVerifying}
             onClick={() => handleKeyPress('0')}
-            className="py-3 bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 text-slate-100 font-extrabold text-lg rounded-2xl transition-all shadow-md active:scale-95"
+            className="py-3 bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 text-slate-100 font-extrabold text-lg rounded-2xl transition-all shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             0
           </button>
           <button
+            disabled={isVerifying}
             onClick={handleBackspace}
-            className="py-3 bg-slate-950/40 hover:bg-slate-800 border border-slate-800 text-slate-400 font-bold text-xs rounded-2xl transition-all"
+            className="py-3 bg-slate-950/40 hover:bg-slate-800 border border-slate-800 text-slate-400 font-bold text-xs rounded-2xl transition-all disabled:opacity-40"
           >
             ⌫
           </button>
@@ -171,7 +210,7 @@ export default function LockScreenModal({
               className="text-slate-400 hover:text-cyan-400 flex items-center space-x-1 transition-all"
             >
               <KeyRound className="w-3.5 h-3.5" />
-              <span>{showHint ? "Default PIN is 1234" : "Forgot PIN?"}</span>
+              <span>{showHint ? "Set a new PIN in Security Center after logging in." : "Forgot PIN?"}</span>
             </button>
 
             <span className="text-[10px] text-slate-500 font-mono">

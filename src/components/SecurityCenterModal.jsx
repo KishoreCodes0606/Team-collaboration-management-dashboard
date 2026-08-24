@@ -1,22 +1,11 @@
 import React, { useState } from 'react';
-import { 
-  ShieldCheck, 
-  ShieldAlert, 
-  Lock, 
-  Eye, 
-  EyeOff, 
-  FileText, 
-  Download, 
-  Trash2, 
-  X, 
-  Key, 
-  Clock, 
-  CheckCircle2, 
-  Sparkles,
-  Layers,
-  AlertTriangle
+import AuditLogStream, { eventSeverity } from './ui/AuditLogStream';
+import {
+  ShieldCheck, Lock, Eye, EyeOff, FileText, Download, X, Key,
+  Clock, CheckCircle2, Sparkles, Layers, KeyRound
 } from 'lucide-react';
 import { maskEmail, maskApiKey, maskDomain } from '../utils/securityUtils';
+import useModalKeyboard from '../hooks/useModalKeyboard';
 
 export default function SecurityCenterModal({
   isOpen,
@@ -25,26 +14,34 @@ export default function SecurityCenterModal({
   onTogglePrivacyMode,
   autoLockMinutes,
   onChangeAutoLock,
-  securityPin,
   onChangeSecurityPin,
+  onChangePassword,
   isWatermarkEnabled,
   onToggleWatermark,
   auditLogs,
-  onClearAuditLogs,
   currentUser,
   showToast
 }) {
-  const [activeTab, setActiveTab] = useState('settings'); // 'settings' | 'audit' | 'compliance'
+  const [activeTab, setActiveTab] = useState('settings');
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [pinSuccess, setPinSuccess] = useState('');
   const [pinError, setPinError] = useState('');
-  const [logFilter, setLogFilter] = useState('ALL');
+  const [pinSaving, setPinSaving] = useState(false);
+  // Account password change (NOT the PIN — this is the Firebase sign-in password).
+  const [curPassword, setCurPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
+  const [pwError, setPwError] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
   const [logSearch, setLogSearch] = useState('');
+  const [logFilter, setLogFilter] = useState('ALL');
+  const panelRef = useModalKeyboard({ isOpen, onClose });
 
   if (!isOpen) return null;
 
-  const handleUpdatePin = (e) => {
+  const handleUpdatePin = async (e) => {
     e.preventDefault();
     setPinError('');
     setPinSuccess('');
@@ -58,11 +55,56 @@ export default function SecurityCenterModal({
       return;
     }
 
-    onChangeSecurityPin(newPin);
-    setNewPin('');
-    setConfirmPin('');
-    setPinSuccess('Security PIN successfully updated!');
-    showToast('Security PIN updated successfully!', 'success');
+    setPinSaving(true);
+    try {
+      await onChangeSecurityPin(newPin);
+      setNewPin('');
+      setConfirmPin('');
+      setPinSuccess('Security PIN successfully updated and synced across all devices!');
+    } catch (e) {
+      setPinError(`Failed: ${e.message}`);
+    } finally {
+      setPinSaving(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPwError('');
+    setPwSuccess('');
+    if (!curPassword || !newPassword) {
+      setPwError('Enter your current and new password.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPwError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('New passwords do not match!');
+      return;
+    }
+    if (newPassword === curPassword) {
+      setPwError('New password must be different from the current one.');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      await onChangePassword(curPassword, newPassword);
+      setCurPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwSuccess('Account password updated — use it on your next sign-in.');
+    } catch (err) {
+      const msg = err?.message || '';
+      setPwError(/wrong-password/i.test(msg)
+        ? 'Current password is incorrect.'
+        : err?.code === 'auth/requires-recent-login'
+          ? 'Session too old — sign out and sign back in, then retry.'
+          : `Failed: ${msg || 'unknown error'}`);
+    } finally {
+      setPwSaving(false);
+    }
   };
 
   const handleExportLogs = () => {
@@ -77,19 +119,21 @@ export default function SecurityCenterModal({
   };
 
   const filteredLogs = auditLogs.filter(log => {
-    if (logFilter !== 'ALL' && log.type !== logFilter) return false;
+    // Severity filter: the dropdown options (INFO/WARNING/CRITICAL/SUCCESS)
+    // map to the event via the same severity rules the feed badges use.
+    if (logFilter !== 'ALL' && eventSeverity(log.eventType) !== logFilter) return false;
     if (logSearch) {
       const q = logSearch.toLowerCase();
-      return log.action.toLowerCase().includes(q) || 
-             log.details.toLowerCase().includes(q) || 
-             log.user.toLowerCase().includes(q);
+      return (log.eventType || '').toLowerCase().includes(q) ||
+             (log.detail || '').toLowerCase().includes(q) ||
+             (log.actorUid || '').toLowerCase().includes(q);
     }
     return true;
   });
 
   return (
     <div className="fixed inset-0 z-50 bg-[#04070d]/80 backdrop-blur-md flex items-center justify-center p-4 select-none animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div ref={panelRef} className="w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         
         {/* Modal Header */}
         <div className="p-5 sm:p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
@@ -316,9 +360,66 @@ export default function SecurityCenterModal({
 
                   <button
                     type="submit"
-                    className="w-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs py-2 rounded-xl transition-all"
+                    disabled={pinSaving}
+                    className="w-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs py-2 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Update Security PIN
+                    {pinSaving ? 'Saving PIN…' : 'Update Security PIN'}
+                  </button>
+                </form>
+              </div>
+
+              {/* Account Password (Firebase sign-in password — different from the PIN) */}
+              <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4">
+                <div className="flex items-center space-x-3">
+                  <KeyRound className="w-5 h-5 text-cyan-400" />
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-100">Account Password</h3>
+                    <p className="text-[11px] text-slate-400">Change your sign-in password (not the lock PIN above)</p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleChangePassword} className="space-y-3">
+                  {pwSuccess && (
+                    <div className="bg-emerald-500/10 text-emerald-300 text-[11px] p-2 rounded-xl border border-emerald-500/30">
+                      {pwSuccess}
+                    </div>
+                  )}
+                  {pwError && (
+                    <div className="bg-red-500/10 text-red-300 text-[11px] p-2 rounded-xl border border-red-500/30">
+                      {pwError}
+                    </div>
+                  )}
+
+                  <input
+                    type="password"
+                    placeholder="Current password"
+                    value={curPassword}
+                    onChange={(e) => setCurPassword(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="password"
+                      placeholder="New password (6+ chars)"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+                    />
+                    <input
+                      type="password"
+                      placeholder="Confirm new password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={pwSaving}
+                    className="w-full bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 font-bold text-xs py-2 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {pwSaving ? 'Updating password…' : 'Change Account Password'}
                   </button>
                 </form>
               </div>
@@ -360,54 +461,14 @@ export default function SecurityCenterModal({
                     <span>Export JSON</span>
                   </button>
 
-                  <button
-                    onClick={() => {
-                      onClearAuditLogs();
-                      showToast('Security audit log cleared', 'info');
-                    }}
-                    className="flex items-center space-x-1.5 px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 rounded-xl text-xs font-bold transition-all"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Clear Logs</span>
-                  </button>
+                  <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-slate-800/60 border border-slate-700 rounded-xl text-xs text-slate-500 font-mono">
+                    <span>Server-managed</span>
+                  </div>
                 </div>
               </div>
 
               {/* Logs Feed */}
-              <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
-                {filteredLogs.length === 0 ? (
-                  <div className="text-center py-12 text-slate-500 text-xs">
-                    No security audit logs found matching criteria.
-                  </div>
-                ) : (
-                  filteredLogs.map(log => (
-                    <div 
-                      key={log.id} 
-                      className="bg-slate-950/70 border border-slate-800/80 p-3 rounded-xl flex items-start justify-between text-xs hover:border-slate-700 transition-all"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center space-x-2">
-                          <span className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold ${
-                            log.type === 'CRITICAL' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-                            log.type === 'WARNING' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
-                            log.type === 'SUCCESS' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                            'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
-                          }`}>
-                            {log.type}
-                          </span>
-                          <span className="font-bold text-slate-200">{log.action}</span>
-                        </div>
-                        <p className="text-slate-400 text-[11px]">{log.details}</p>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <div className="text-[10px] text-slate-400 font-mono">{log.displayTime}</div>
-                        <div className="text-[10px] text-cyan-400 font-medium">{log.user} ({log.userRole})</div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
+              <AuditLogStream logs={filteredLogs} variant="feed" maxHeight="max-h-96" />
             </div>
           )}
 

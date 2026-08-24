@@ -1,20 +1,20 @@
 import React from 'react';
-import { Bell, Check, Trash2, CheckCircle2, AlertCircle, FileCheck, Star } from 'lucide-react';
+import { Bell, Check, Trash2, AlertCircle, FileCheck, Star } from 'lucide-react';
+import SectionHeader from './ui/SectionHeader';
 
 export default function NotificationsPanel({ notifications, onMarkAllRead, onClearNotification }) {
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="glass-panel p-6 rounded-3xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-extrabold text-white flex items-center space-x-2">
-            <Bell className="w-5 h-5 text-cyan-400" />
-            <span>Notifications Center</span>
-          </h1>
-          <p className="text-xs text-slate-400">
-            System notifications for task assignments, submission reviews, rating approvals, and blockers.
-          </p>
-        </div>
+        <SectionHeader
+          icon={Bell}
+          iconClass="text-cyan-400"
+          title="Notifications Center"
+          titleClass="text-xl font-extrabold text-white"
+          subtitle="System notifications for task assignments, submission reviews, rating approvals, and blockers."
+          className=""
+        />
 
         <button
           onClick={onMarkAllRead}

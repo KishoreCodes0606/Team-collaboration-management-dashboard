@@ -2,23 +2,23 @@ import React from 'react';
 import { 
   User, 
   Mail, 
-  Shield, 
   Layers, 
   CheckCircle2, 
   Clock, 
   AlertTriangle, 
   Star, 
-  Award, 
-  Play, 
   Send, 
   HelpCircle, 
   Eye, 
-  Flame, 
   Sparkles, 
   FileText,
   Calendar,
-  Check
+  CalendarCheck
 } from 'lucide-react';
+import StatCard from './ui/StatCard';
+import DashboardHero from './ui/DashboardHero';
+import SectionHeader from './ui/SectionHeader';
+import CheckInControl from './ui/CheckInControl';
 
 export default function TeamMemberDashboard({ 
   currentUser, 
@@ -26,12 +26,15 @@ export default function TeamMemberDashboard({
   onStartTask, 
   onSubmitTask, 
   onNeedHelp, 
-  onViewTaskDetail 
+  onViewTaskDetail,
+  attendanceSession,
+  onCheckIn,
+  onCheckOut,
+  onStartBreak
 }) {
   const totalAssigned = userTasks.length;
   const completedTasks = userTasks.filter(t => t.status === "Completed").length;
   const pendingTasks = userTasks.filter(t => t.status === "In Progress" || t.status === "Not Started").length;
-  const underReviewTasks = userTasks.filter(t => t.status === "Under Review").length;
   
   const today = new Date().toISOString().split('T')[0];
   const overdueTasks = userTasks.filter(t => t.status !== "Completed" && t.deadline < today).length;
@@ -42,53 +45,71 @@ export default function TeamMemberDashboard({
 
   return (
     <div className="space-y-6">
+      {/* Daily Attendance — check in / check out right from the dashboard.
+          Team members only (leaders & super users observe, never punch the
+          clock — the rules enforce this). Reuses the shared CheckInControl
+          so the dashboard and Reports & Analytics stay in sync. */}
+      <div className="glass-panel rounded-3xl p-6 border border-slate-800">
+        <SectionHeader
+          icon={CalendarCheck}
+          iconClass="text-emerald-400"
+          title="Daily Attendance"
+          titleClass="text-base font-bold text-slate-100"
+          right={<span className="text-xs text-slate-400">Punch in to start your day — the working day rolls over at 4:00 AM</span>}
+        />
+        <div className="mt-4">
+          <CheckInControl
+            session={attendanceSession}
+            onCheckIn={onCheckIn}
+            onCheckOut={onCheckOut}
+            onStartBreak={onStartBreak}
+          />
+        </div>
+      </div>
+
       {/* Personalized Welcome & Profile Banner */}
-      <div className="glass-panel rounded-3xl p-6 sm:p-8 border border-slate-800 relative overflow-hidden">
-        <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-gradient-to-l from-purple-500/10 via-cyan-500/5 to-transparent pointer-events-none"></div>
-        
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          {/* User Profile Info */}
-          <div className="flex items-start sm:items-center space-x-5">
-            <div className="relative">
-              <img 
-                src={currentUser.photo} 
-                alt={currentUser.name} 
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover ring-4 ring-cyan-500/30 shadow-2xl"
-              />
-              <span className="absolute -bottom-1 -right-1 bg-emerald-500 w-5 h-5 rounded-full border-2 border-slate-900 flex items-center justify-center text-[10px] text-white">
-                ✓
+      <DashboardHero
+        className="glass-panel rounded-3xl p-6 sm:p-8 border border-slate-800 relative overflow-hidden"
+        glowClass="w-1/2 bg-gradient-to-l from-purple-500/10 via-cyan-500/5 to-transparent"
+        avatar={
+          <div className="relative">
+            <img
+              src={currentUser.photo}
+              alt={currentUser.name}
+              className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover ring-4 ring-cyan-500/30 shadow-2xl"
+            />
+            <span className="absolute -bottom-1 -right-1 bg-emerald-500 w-5 h-5 rounded-full border-2 border-slate-900 flex items-center justify-center text-[10px] text-white">
+              ✓
+            </span>
+          </div>
+        }
+        eyebrowIcon={Sparkles}
+        eyebrowClass="text-xs text-cyan-400 font-semibold uppercase tracking-wider flex items-center space-x-1.5"
+        eyebrow="Personal Workspace"
+        title={currentUser.name}
+        subtitle={
+          <div className="space-y-1">
+            <div className="text-sm font-medium text-slate-300 flex items-center space-x-2">
+              <span>{currentUser.role}</span>
+              <span className="text-slate-600">•</span>
+              <span className="text-slate-400">{currentUser.team}</span>
+            </div>
+
+            {/* Module Pill */}
+            <div className="pt-1 flex flex-wrap items-center gap-2">
+              <span className="bg-slate-900 border border-slate-700/80 text-cyan-300 text-xs px-2.5 py-1 rounded-lg font-medium flex items-center space-x-1.5">
+                <Layers className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Module: {currentUser.assignedModule}</span>
+              </span>
+              <span className="bg-slate-900 border border-slate-700/80 text-slate-300 text-xs px-2.5 py-1 rounded-lg font-mono">
+                <Mail className="w-3 h-3 text-slate-400 inline mr-1" />
+                {currentUser.email}
               </span>
             </div>
-
-            <div className="space-y-1">
-              <div className="text-xs text-cyan-400 font-semibold uppercase tracking-wider flex items-center space-x-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Personal Workspace</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-                {currentUser.name}
-              </h1>
-              <div className="text-sm font-medium text-slate-300 flex items-center space-x-2">
-                <span>{currentUser.role}</span>
-                <span className="text-slate-600">•</span>
-                <span className="text-slate-400">{currentUser.team}</span>
-              </div>
-
-              {/* Module Pill */}
-              <div className="pt-1 flex flex-wrap items-center gap-2">
-                <span className="bg-slate-900 border border-slate-700/80 text-cyan-300 text-xs px-2.5 py-1 rounded-lg font-medium flex items-center space-x-1.5">
-                  <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Module: {currentUser.assignedModule}</span>
-                </span>
-                <span className="bg-slate-900 border border-slate-700/80 text-slate-300 text-xs px-2.5 py-1 rounded-lg font-mono">
-                  <Mail className="w-3 h-3 text-slate-400 inline mr-1" />
-                  {currentUser.email}
-                </span>
-              </div>
-            </div>
           </div>
-
-          {/* User Ratings & Badges Showcase */}
+        }
+        right={
+          /* User Ratings & Badges Showcase */
           <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:min-w-[260px] space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs text-slate-400 font-medium">Performance Rating</span>
@@ -104,8 +125,8 @@ export default function TeamMemberDashboard({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {currentUser.badges && currentUser.badges.map((b, idx) => (
-                  <span 
-                    key={idx} 
+                  <span
+                    key={idx}
                     className="bg-gradient-to-r from-cyan-500/20 to-purple-500/20 border border-cyan-500/30 text-cyan-200 text-[11px] font-semibold px-2 py-0.5 rounded-md flex items-center space-x-1"
                   >
                     <span>{b}</span>
@@ -114,8 +135,8 @@ export default function TeamMemberDashboard({
               </div>
             </div>
           </div>
-        </div>
-
+        }
+      >
         {/* Workspace Progress Bar */}
         <div className="mt-6 pt-6 border-t border-slate-800/80">
           <div className="flex items-center justify-between text-xs font-semibold mb-2">
@@ -126,68 +147,62 @@ export default function TeamMemberDashboard({
             <span className="text-cyan-400 font-mono text-sm">{progressPercentage}% Completed</span>
           </div>
           <div className="w-full bg-slate-950 h-3 rounded-full overflow-hidden p-0.5 border border-slate-800">
-            <div 
+            <div
               className="bg-gradient-to-r from-cyan-500 via-blue-500 to-purple-600 h-full rounded-full transition-all duration-700 shadow-lg shadow-cyan-500/50"
               style={{ width: `${progressPercentage}%` }}
             ></div>
           </div>
         </div>
-      </div>
+      </DashboardHero>
 
       {/* Statistics Cards Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {/* Assigned */}
-        <div className="glass-card p-4 rounded-2xl border border-slate-800">
-          <div className="flex items-center justify-between text-xs text-slate-400 font-medium mb-1">
-            <span>Assigned Tasks</span>
-            <FileText className="w-4 h-4 text-cyan-400" />
-          </div>
-          <div className="text-2xl font-extrabold text-white">{totalAssigned}</div>
-          <div className="text-[10px] text-slate-400 mt-0.5">Assigned to your module</div>
-        </div>
+        <StatCard
+          label="Assigned Tasks"
+          icon={FileText}
+          iconClass="text-cyan-400"
+          value={totalAssigned}
+          footer="Assigned to your module"
+        />
 
-        {/* Completed */}
-        <div className="glass-card p-4 rounded-2xl border border-slate-800">
-          <div className="flex items-center justify-between text-xs text-slate-400 font-medium mb-1">
-            <span>Completed Tasks</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="text-2xl font-extrabold text-emerald-400">{completedTasks}</div>
-          <div className="text-[10px] text-emerald-400/80 mt-0.5 font-medium">Approved by Manager</div>
-        </div>
+        <StatCard
+          label="Completed Tasks"
+          icon={CheckCircle2}
+          iconClass="text-emerald-400"
+          valueClass="text-emerald-400"
+          value={completedTasks}
+          footer="Approved by Manager"
+          footerClass="text-[10px] text-emerald-400/80 mt-1 font-medium"
+        />
 
-        {/* Pending */}
-        <div className="glass-card p-4 rounded-2xl border border-slate-800">
-          <div className="flex items-center justify-between text-xs text-slate-400 font-medium mb-1">
-            <span>Pending Tasks</span>
-            <Clock className="w-4 h-4 text-amber-400" />
-          </div>
-          <div className="text-2xl font-extrabold text-amber-400">{pendingTasks}</div>
-          <div className="text-[10px] text-slate-400 mt-0.5">{underReviewTasks} under review</div>
-        </div>
+        <StatCard
+          label="Pending Tasks"
+          icon={Clock}
+          iconClass="text-amber-400"
+          valueClass="text-amber-400"
+          value={pendingTasks}
+          footer="In progress & not started"
+        />
 
-        {/* Overdue */}
-        <div className="glass-card p-4 rounded-2xl border border-slate-800">
-          <div className="flex items-center justify-between text-xs text-slate-400 font-medium mb-1">
-            <span>Overdue Tasks</span>
-            <AlertTriangle className="w-4 h-4 text-rose-400" />
-          </div>
-          <div className="text-2xl font-extrabold text-rose-400">{overdueTasks}</div>
-          <div className="text-[10px] text-slate-400 mt-0.5">Past target deadline</div>
-        </div>
+        <StatCard
+          label="Overdue Tasks"
+          icon={AlertTriangle}
+          iconClass="text-rose-400"
+          valueClass="text-rose-400"
+          value={overdueTasks}
+          footer="Past target deadline"
+        />
       </div>
 
       {/* Task Management Cards Grid */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-100 flex items-center space-x-2">
-            <Layers className="w-5 h-5 text-cyan-400" />
-            <span>My Assigned Tasks ({userTasks.length})</span>
-          </h2>
-          <span className="text-xs text-slate-400">
-            Submit progress, flag blockers, or request manager review
-          </span>
-        </div>
+        <SectionHeader
+          className=""
+          icon={Layers}
+          titleClass="text-lg font-bold text-slate-100"
+          title={`My Assigned Tasks (${userTasks.length})`}
+          right={<span className="text-xs text-slate-400">Submit progress, flag blockers, or request manager review</span>}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {userTasks.map(task => {

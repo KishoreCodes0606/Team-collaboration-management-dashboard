@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { X, Star, Award, CheckCircle2, XCircle, FileText, Sparkles, MessageSquare } from 'lucide-react';
+import { X, Star, Award, CheckCircle2, XCircle, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { RATING_DESCRIPTIONS } from '../data/initialData';
+import useModalKeyboard from '../hooks/useModalKeyboard';
 
 export default function ManagerReviewModal({ isOpen, onClose, task, member, onApproveTask, onRejectTask }) {
   const [rating, setRating] = useState(task?.rating || 5);
   const [badgeAwarded, setBadgeAwarded] = useState(task?.badgeAwarded || '🏆 Top Performer');
   const [feedback, setFeedback] = useState(task?.managerFeedback || '');
+  const panelRef = useModalKeyboard({ isOpen, onClose });
 
   if (!isOpen || !task) return null;
 
@@ -37,7 +39,7 @@ export default function ManagerReviewModal({ isOpen, onClose, task, member, onAp
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+      <div ref={panelRef} className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
           <div className="flex items-center space-x-2">
@@ -132,7 +134,7 @@ export default function ManagerReviewModal({ isOpen, onClose, task, member, onAp
             <label className="block text-slate-200 font-bold mb-1">Manager Review Comments & Feedback:</label>
             <textarea
               rows={2}
-              placeholder="Great work! Approved for deployment to production SEO engine..."
+              placeholder="Great work! Approved for deployment to production..."
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
               className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 focus:outline-none focus:border-amber-500 resize-none"

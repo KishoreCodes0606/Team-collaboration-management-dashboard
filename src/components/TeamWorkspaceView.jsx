@@ -1,17 +1,6 @@
 import React, { useState } from 'react';
-import { 
-  Users, 
-  User, 
-  Layers, 
-  CheckCircle2, 
-  Clock, 
-  Star, 
-  Award, 
-  ArrowLeft, 
-  Plus, 
-  FileText, 
-  ExternalLink,
-  ShieldAlert
+import {
+  Users, User, Layers, Star, ArrowLeft, Plus, ExternalLink
 } from 'lucide-react';
 import TeamMemberDashboard from './TeamMemberDashboard';
 
@@ -28,7 +17,9 @@ export default function TeamWorkspaceView({
   onReviewTask
 }) {
   const normalMembers = teamMembers.filter(m => m.role !== "Project Manager" && m.role !== "Super User" && m.role !== "Team Leader");
-  const teamLeaders = teamMembers.filter(m => m.role === "Team Leader");
+  // Leadership = project_manager/Team Leader role (stored snake_case project_manager,
+  // displayed via DISPLAY_ROLE as 'Team Leader' — matches the app's naming).
+  const teamLeaders = teamMembers.filter(m => m.role === "Team Leader" || m.role === "Project Manager");
   const selectedMember = teamMembers.find(m => m.id === selectedMemberId);
 
   // If a specific team member workspace is currently selected:
@@ -87,7 +78,7 @@ export default function TeamWorkspaceView({
             <span>Team Workspace Directory</span>
           </h1>
           <p className="text-xs text-slate-400">
-            View all 5 AI SEO module specialists, track their individual completion rates, and inspect their personal dashboards.
+            View every team specialist, track their individual completion rates, and inspect their personal dashboards.
           </p>
         </div>
 
@@ -204,7 +195,7 @@ export default function TeamWorkspaceView({
                 {/* Assigned Module */}
                 <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Assigned SEO Module
+                    Assigned Module
                   </div>
                   <div className="font-semibold text-xs text-slate-200 mt-0.5 flex items-center space-x-1.5">
                     <Layers className="w-3.5 h-3.5 text-cyan-400" />

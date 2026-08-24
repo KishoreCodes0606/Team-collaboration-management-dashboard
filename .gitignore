@@ -1,5 +1,25 @@
+# dependencies
 node_modules
+
+# build output
 dist
 dist-ssr
+dist.zip
+
+# firebase emulator / hosting caches
+.firebase/
+
+# logs
+*.log
+firebase-debug.log
+firestore-debug.log
+
+# env files (copy .env.local.example → .env.local)
 *.local
+.env.local
+
+# service account keys (privileged — download fresh, use, then delete)
+serviceAccount*.json
+
+# misc
 .DS_Store

@@ -1,111 +1,112 @@
-# ⚡ TN AI OS — Autonomous SEO Intelligence Platform
+# ⚡ TN AI OS — Team Collaboration & Task Monitoring Platform
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-TN_AI_OS-06B6D4?style=for-the-badge&logo=cpu&logoColor=white" alt="TN AI OS">
-  <img src="https://img.shields.io/badge/Architecture-Multi--Agent_AI-7C3AED?style=for-the-badge&logo=openai&logoColor=white" alt="Multi-Agent AI">
-  <img src="https://img.shields.io/badge/Frontend-React.js_%2B_Tailwind_Dark-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React">
-  <img src="https://img.shields.io/badge/Backend-Flask_REST_API-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask">
-  <img src="https://img.shields.io/badge/Database-PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL">
-  <img src="https://img.shields.io/badge/Automation-n8n_Engine-FF6D5A?style=for-the-badge&logo=n8n&logoColor=white" alt="n8n">
-</p>
+A dark-themed, role-based team operations platform: task management, attendance
+punch clock with working-hours analytics, member directory, and security
+controls — built for the **Firebase Spark (free) plan** with **no Cloud
+Functions**.
 
-<p align="center">
-  <b>TN AI OS</b> is a dark-themed, autonomous SEO Intelligence platform. Powered by <b>6 Multi-Agent AI modules</b>, it automates site audits, keyword clustering, content generation, backlink discovery, rank tracking, and competitor gap analysis inside a unified dashboard.
-</p>
+**Stack:** React 19 + Vite + Tailwind CSS · Firebase Auth + Firestore + Hosting ·
+Firestore Security Rules as the backend.
 
 ---
 
-## 💡 Overview
+## Architecture (Spark-plan constraints)
 
-Traditional SEO tools are manual, expensive, and siloed. **TN AI OS** consolidates search engine optimization into an autonomous multi-agent operating system built with **React**, **Flask**, **PostgreSQL**, and **n8n**.
+The entire backend is **client + Firestore rules** — no Cloud Functions, because
+Functions require the paid Blaze plan. Consequences:
 
----
+- **Roles live in `teamMembers/{uid}.role`** (not custom claims) and are read by
+  the rules via `get()` on every evaluation.
+- **Audit logs, activities, notifications** are written directly by the client
+  under rules-enforced constraints (client-side integrity only).
+- **PIN hashing** for the lock screen runs client-side (`bcryptjs`).
 
-## 🤖 AI Modules & Core Capabilities
+### Team privacy layer
 
-| Module Screen | AI Agent Role | Key Functionality |
-| :--- | :--- | :--- |
-| **📊 Intelligence Overview** | Central Orchestrator | Real-time health score (84%), AI recommendations, and activity stream. |
-| **🕵️ Website Audit** | Technical DOM Agent | Playwright & BS4 crawl, Core Web Vitals (LCP/FID/CLS), issue tracker. |
-| **🔑 Keyword Research** | Intent & Cluster Agent | High-intent discovery, commercial/informational filters, AI clusters. |
-| **⚡ On-Page SEO** | Optimization Agent (`SEO_WRITER_04`) | Live DOM checklist, 1-click AI content rewrites for Titles/Meta. |
-| **✍️ Content/Blog AI** | Linguistics Generator | Tone-controlled blog writer (Authority/Tech), live SEO score (94). |
-| **🔗 Backlink Finder** | Prospecting Agent | DA range filter (40-100), relevance matching, outreach tracking. |
-| **📈 Rank Tracking** | SERP Volatility Agent | 30-day ranking trends chart, position logs, rank drop warning alerts. |
-| **🥊 Competitor Analysis**| Gap Intelligence Agent | Domain benchmarks, keyword overlap Venn diagram, vulnerability score. |
-| **📄 SEO Reports** | Reporting Engine | Scheduled PDF/CSV export engine for weekly & monthly client updates. |
-| **⚙️ Settings Hub** | Resource & API Manager | Multi-project manager, GSC/GA4 integrations, AI token credit gauges. |
+- `teams/{teamId}` is the source of truth for team names and managers.
+- Every member, task, and activity carries a `teamId`. Reads are scoped:
+  **super_user** sees everything; everyone else sees **only their own team**.
+  Managers manage their own team; members see their own team's data.
 
----
+### Roles
 
-## 🧠 Multi-Agent Architecture
+| Role | Dashboard | Can |
+|---|---|---|
+| **Super User** | `SuperUserDashboard` + admin console | Manage members/teams/invites, observe any team, correct anything |
+| **Project Manager (Team Leader)** | `ProjectManagerDashboard` | Create/review tasks for their team, observe team attendance & analytics |
+| **Team Member** | `TeamMemberDashboard` | Check in/out, update assigned tasks, view their own analytics |
 
-```mermaid
-flowchart LR
-    UI[React + Tailwind UI] <-->|REST API| API[Flask API Gateway]
-    API <--> AGENTS[6 Autonomous AI Agents]
-    AGENTS <--> CRAWL[Playwright & BS4 Scraper]
-    AGENTS <--> AI[OpenAI GPT-4 Engine]
-    AGENTS <--> GAPI[Google Console / GA4 / PageSpeed]
-    AGENTS <--> DB[(PostgreSQL Database)]
-    DB <--> N8N[n8n Workflow Engine]
-```
+## Features
 
----
+- **Task engine** — create/assign, status flow (Not Started → In Progress →
+  Under Review → Completed), submission + manager review with star ratings,
+  priority breakdown, kanban board and list views.
+- **Attendance & working hours** — member-level punch clock (check-in/check-out,
+  lock = break, 4 AM day rollover, auto check-out on tab close). Only team
+  members check in; leaders and super users **observe**: whole-team heatmap +
+  per-member drill-down (member dropdown), super users get a team selector that
+  re-scopes it to any member in the system. Excused absences can be marked so a
+  missed day doesn't count against the attendance %. Month navigation browses
+  history freely (reads only — no storage cost).
+- **Analytics** (`AnalyticsView`) — attendance, task completion, ratings,
+  priority — role-scoped as above.
+- **Admin console (super user)** — members directory (add/remove/restore/purge
+  with undo toasts), team management, member inspector, invite flow.
+- **Security & privacy** — PIN lock screen (auto-lock on inactivity), Privacy
+  Shield (masks sensitive data, `Ctrl+Shift+P`), watermark overlay, Firestore
+  audit-log trail, persona switching for demos.
 
-## 🛠️ Tech Stack
+## Getting started
 
-- **Frontend:** React.js, Tailwind CSS (Dark Mode Design System)
-- **Backend:** Flask REST API, SQLAlchemy ORM (Python 3.10+)
-- **Database:** PostgreSQL (Normalized 9-table relational schema)
-- **AI & Crawling:** OpenAI GPT-4 API, Playwright (Headless DOM), BeautifulSoup4
-- **Automation:** n8n Workflow Engine (Cron jobs & email alert notifications)
-- **Integrations:** Google Search Console, Analytics 4, and PageSpeed Insights APIs
-
----
-
-## 📁 Repository Layout
-
-```
-TN SEO/
-├── backend/            # Flask API, SQLAlchemy models & 6 AI Agent modules
-├── frontend/           # React.js Dark Mode dashboard UI & components
-├── n8n_workflows/      # Exported JSON workflow definitions for n8n
-├── docs/               # R&D documentation & PDF UI design mockups
-└── README.md           # Project documentation
-```
-
----
-
-## ⚡ Quick Start
-
-### 1. Backend (Flask)
 ```bash
-cd backend && python -m venv venv
-# Windows: venv\Scripts\activate | macOS/Linux: source venv/bin/activate
-pip install -r requirements.txt && playwright install && python run.py
+# 1. Install
+npm install
+
+# 2. Configure Firebase
+cp .env.local.example .env.local      # fill in your Firebase web-app config
+
+# 3. Start the emulators (auth + firestore)
+npx firebase emulators:start --only auth,firestore
+
+# 4. Seed the personas (boss / leaders / members with known passwords)
+npm run seed
+
+# 5. Run the dev server
+npm run dev                            # http://localhost:3000
 ```
 
-### 2. Frontend (React)
+`VITE_USE_EMULATORS=true` in `.env.local` points the app at the emulators.
+For production hosting, set it to `false` and deploy (see below).
+
+## Testing
+
 ```bash
-cd ../frontend && npm install && npm start
+npm run test:unit # 122 unit tests — pure logic + services against an in-memory Firestore mock (no emulators, runs anywhere)
+npm test          # Firestore rules suite (needs running emulators), then auto-reseed
+npm run test:ci   # clean-room: unit suite → emulators:exec → rules suite → auto-reseed (CI-safe)
 ```
 
-### 3. Automation (n8n)
-```bash
-n8n start
-```
+The unit suite covers every pure helper (date keys, display formatting, team
+model, security masks) and the service layer end-to-end against an in-memory
+Firestore mock (check-in/out, excused absences, task submit/review, team
+reassign/restore, invites, PIN lifecycle, auth signup roles). The rules suite
+(116 tests) locks in the role/team/attendance security model.
 
----
+## Deployment
 
-## 🔒 Security & Compliance
+Full checklist with exact commands lives in **[DEPLOYMENT.md](./DEPLOYMENT.md)** —
+Firebase Hosting for the frontend, Firestore rules + indexes, and the
+Spark-plan constraints (no Functions).
 
-- **Authentication:** Stateful/Stateless JWT with `bcrypt` password hashing.
-- **SQL Defense:** 100% parametrized queries via SQLAlchemy ORM.
-- **API Guarding:** Rate-limiting middleware and environment variable secret protection.
+## Data model (Firestore collections)
 
----
-
-## 📜 License
-
-Distributed under the **MIT License**.
+| Collection | Purpose |
+|---|---|
+| `teamMembers/{uid}` | Member profile + **role** + `teamId` (the access-control source) |
+| `teams/{teamId}` | Team name/description/manager (super-user managed) |
+| `tasks/{taskId}` | Team-scoped tasks with assignee/status/priority/ratings |
+| `attendance/{date_uid}` | One punch doc per member per day (check-in/out, break minutes, excused flag) |
+| `activities`, `notifications` | Team-scoped feed + per-user notifications |
+| `auditLogs` | Firestore audit trail (login/lock/role changes/task actions) |
+| `pendingMembers` | Admin invite records (role/team applied on activation) |
+| `orgSecurityConfig`, `userSecurityConfig` | Admin email bootstrap + per-user PIN/lock prefs |

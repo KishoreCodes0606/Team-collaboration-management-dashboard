@@ -7,6 +7,7 @@ export const INITIAL_TEAM = [
     email: "boss@company.com",
     password: "boss123",
     team: "Management",
+    teamId: "management",
     photo: "/profile-sir.png",
     rating: 5.0,
     badges: ["👑 Super Admin"],
@@ -20,9 +21,25 @@ export const INITIAL_TEAM = [
     email: "utsav.ojha@tnai.os",
     password: "Utsav@TN2026#Lead",
     team: "Lead SEO Core",
+    teamId: "lead-seo-core",
     photo: "/profile-pic.png",
     rating: 5.0,
     badges: ["🏆 Team Leader", "💡 Strategy Visionary"],
+    workspaceAccess: "full"
+  },
+  {
+    id: "user-koustav",
+    name: "Koustav Ray",
+    role: "Team Leader",
+    assignedModule: "Team Lead & CRM Architecture",
+    email: "koustav.ray@tnai.os",
+    password: "Koustav@TN2026#CRM",
+    team: "Team CRM",
+    teamId: "team-crm",
+    teamId: "team-crm",
+    photo: "/profile-koustav.jpeg",
+    rating: 4.9,
+    badges: ["🏆 Team Leader", "💡 CRM Architect"],
     workspaceAccess: "full"
   },
   {
@@ -32,7 +49,8 @@ export const INITIAL_TEAM = [
     assignedModule: "Flask REST API & Python Crawler",
     email: "daksh.singh@tnai.os",
     password: "Daksh@TN2026#Backend",
-    team: "Backend Architecture",
+    team: "Lead SEO Core",
+    teamId: "lead-seo-core",
     photo: "/profile-daksh.jpeg",
     rating: 4.9,
     badges: ["🔥 Fast Finisher", "💡 Problem Solver"],
@@ -45,7 +63,8 @@ export const INITIAL_TEAM = [
     assignedModule: "Full Stack Integration & Database",
     email: "suman.kumari@tnai.os",
     password: "Suman@TN2026#FullStack",
-    team: "Full Stack Ops",
+    team: "Lead SEO Core",
+    teamId: "lead-seo-core",
     photo: "/profile-suman.jpeg",
     rating: 4.8,
     badges: ["🏆 Top Performer", "⭐ Rising Star"],
@@ -58,7 +77,8 @@ export const INITIAL_TEAM = [
     assignedModule: "React.js & Tailwind Dashboard UI",
     email: "muskan.kushwaha@tnai.os",
     password: "Muskan@TN2026#ReactUI",
-    team: "Frontend Design",
+    team: "Lead SEO Core",
+    teamId: "lead-seo-core",
     photo: "/profile-muskan.png",
     rating: 4.7,
     badges: ["💡 Problem Solver"],
@@ -71,7 +91,8 @@ export const INITIAL_TEAM = [
     assignedModule: "UI Components & SEO Telemetry",
     email: "nandani.seth@tnai.os",
     password: "Nandani@TN2026#SeoCharts",
-    team: "Frontend Operations",
+    team: "Lead SEO Core",
+    teamId: "lead-seo-core",
     photo: "/profile-nandani.png",
     rating: 4.8,
     badges: ["⭐ Rising Star"],
@@ -85,6 +106,7 @@ export const INITIAL_TEAM = [
     email: "prem.kumar@tnai.os",
     password: "password123",
     team: "Team CRM",
+    teamId: "team-crm",
     photo: "/profile-prem.jpeg",
     rating: 4.8,
     badges: ["⭐ Rising Star"],
@@ -92,12 +114,13 @@ export const INITIAL_TEAM = [
   },
   {
     id: "user-crm-2",
-    name: "Akash Kumar",
+    name: "Akash Yadav",
     role: "Backend Engineer",
     assignedModule: "CRM API",
-    email: "akash.kumar@tnai.os",
+    email: "akash.yadav@tnai.os",
     password: "password123",
     team: "Team CRM",
+    teamId: "team-crm",
     photo: "/profile-akash.jpeg",
     rating: 4.6,
     badges: ["💡 Problem Solver"],
@@ -105,12 +128,13 @@ export const INITIAL_TEAM = [
   },
   {
     id: "user-crm-3",
-    name: "Mansi Kumari",
+    name: "Mansi Swami",
     role: "QA Engineer",
     assignedModule: "CRM Automation",
-    email: "mansi.kumari@tnai.os",
+    email: "mansi.swami@tnai.os",
     password: "password123",
     team: "Team CRM",
+    teamId: "team-crm",
     photo: "/profile-mansi.jpeg",
     rating: 4.9,
     badges: ["🔍 Bug Hunter"],
@@ -118,16 +142,40 @@ export const INITIAL_TEAM = [
   },
   {
     id: "user-crm-4",
-    name: "Sana",
+    name: "Sana Sayyed",
     role: "Data Analyst",
     assignedModule: "CRM Analytics",
-    email: "sana@tnai.os",
+    email: "sana.sayyed@tnai.os",
     password: "password123",
     team: "Team CRM",
+    teamId: "team-crm",
     photo: "/profile-sana.jpeg",
     rating: 4.7,
     badges: ["📊 Data Wizard"],
     workspaceAccess: "member"
+  }
+];
+
+// Team layer — source of truth for team names + managers (seeded into the
+// `teams` collection; member docs reference it via teamId).
+export const TEAMS = [
+  {
+    id: "management",
+    name: "Management",
+    description: "Platform administration & global oversight",
+    managerEmail: "boss@company.com"
+  },
+  {
+    id: "lead-seo-core",
+    name: "Lead SEO Core",
+    description: "Core AI SEO platform — architecture, full stack, frontend & telemetry",
+    managerEmail: "utsav.ojha@tnai.os"
+  },
+  {
+    id: "team-crm",
+    name: "Team CRM",
+    description: "CRM module — backend, QA & analytics",
+    managerEmail: "koustav.ray@tnai.os"
   }
 ];
 

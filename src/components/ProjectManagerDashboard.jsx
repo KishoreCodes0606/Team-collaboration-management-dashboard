@@ -1,20 +1,18 @@
 import React from 'react';
-import { 
-  Users, 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle, 
-  Star, 
-  Sparkles, 
-  Plus, 
-  Eye, 
-  FileCheck, 
-  TrendingUp, 
-  ShieldCheck,
-  ChevronRight,
-  Filter,
-  BarChart2
+import {
+  Users,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Star,
+  Plus,
+  FileCheck,
+  TrendingUp,
+  ShieldCheck
 } from 'lucide-react';
+import StatCard from './ui/StatCard';
+import DashboardHero from './ui/DashboardHero';
+import SectionHeader from './ui/SectionHeader';
 
 export default function ProjectManagerDashboard({ 
   currentUser, 
@@ -36,39 +34,32 @@ export default function ProjectManagerDashboard({
   const overdueTasks = tasks.filter(t => t.status !== "Completed" && t.deadline < today).length;
 
   const ratedTasks = tasks.filter(t => t.rating !== null && t.rating !== undefined);
-  const avgRating = ratedTasks.length > 0 
+  const avgRating = ratedTasks.length > 0
     ? (ratedTasks.reduce((acc, t) => acc + t.rating, 0) / ratedTasks.length).toFixed(1)
-    : "5.0";
+    : "—";
 
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-cyan-950/80 via-slate-900 to-purple-950/80 border border-slate-800 p-6 sm:p-8 shadow-2xl">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-cyan-500/10 to-transparent pointer-events-none"></div>
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center space-x-5">
-            <div className="w-16 h-16 rounded-2xl overflow-hidden ring-4 ring-cyan-500/40 shrink-0 bg-slate-950 shadow-xl">
-              <img 
-                src={currentUser.photo} 
-                alt={currentUser.name} 
-                className="w-full h-full object-cover object-top scale-[1.3] translate-y-0.5" 
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center space-x-2 text-cyan-400 font-semibold text-xs uppercase tracking-wider mb-1">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Team Leader Workspace — TN AI OS</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                Welcome back, {currentUser.name}! 👋
-              </h1>
-              <p className="text-xs text-slate-300 mt-1 max-w-xl">
-                Monitor team progress across 6 AI SEO modules, review completed work, assign task priorities, and give performance star ratings.
-              </p>
-            </div>
+      <DashboardHero
+        avatar={
+          <div className="w-16 h-16 rounded-2xl overflow-hidden ring-4 ring-cyan-500/40 shrink-0 bg-slate-950 shadow-xl">
+            <img
+              src={currentUser.photo}
+              alt={currentUser.name}
+              className="w-full h-full object-cover object-top scale-[1.3] translate-y-0.5"
+            />
           </div>
-
+        }
+        eyebrowIcon={ShieldCheck}
+        eyebrow="Team Leader Workspace — TN NEXORA"
+        title={`Welcome back, ${currentUser.name}! 👋`}
+        subtitle={
+          <p className="text-xs text-slate-300 mt-1 max-w-xl">
+            Monitor team progress, review completed work, assign task priorities, and give performance star ratings.
+          </p>
+        }
+        right={
           <div className="flex items-center space-x-3 shrink-0">
             <button
               onClick={onOpenCreateTask}
@@ -78,67 +69,60 @@ export default function ProjectManagerDashboard({
               <span>Assign New Task</span>
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Top Key Metrics Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* Total Tasks */}
-        <div className="glass-card p-4 rounded-2xl border border-slate-800">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
-            <span>Total Tasks</span>
-            <CheckCircle2 className="w-4 h-4 text-cyan-400" />
-          </div>
-          <div className="text-2xl font-black text-white">{totalTasks}</div>
-          <div className="text-[10px] text-slate-400 mt-1">Across all 6 modules</div>
-        </div>
+        <StatCard
+          label="Total Tasks"
+          icon={CheckCircle2}
+          iconClass="text-cyan-400"
+          value={totalTasks}
+          footer="Across the whole team"
+        />
 
-        {/* Pending Reviews */}
-        <div className={`glass-card p-4 rounded-2xl border transition-all ${
-          underReviewTasks.length > 0 ? "border-amber-500/40 bg-amber-950/20" : "border-slate-800"
-        }`}>
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
-            <span>Under Review</span>
-            <Clock className="w-4 h-4 text-amber-400" />
-          </div>
-          <div className="text-2xl font-black text-amber-400">{underReviewTasks.length}</div>
-          <div className="text-[10px] text-slate-400 mt-1">Awaiting your approval</div>
-        </div>
+        <StatCard
+          label="Under Review"
+          icon={Clock}
+          iconClass="text-amber-400"
+          valueClass="text-amber-400"
+          value={underReviewTasks.length}
+          footer="Awaiting your approval"
+          className={`glass-card p-4 rounded-2xl border transition-all ${underReviewTasks.length > 0 ? "border-amber-500/40 bg-amber-950/20" : "border-slate-800"}`}
+        />
 
-        {/* Completed Tasks */}
-        <div className="glass-card p-4 rounded-2xl border border-slate-800">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
-            <span>Completed</span>
-            <TrendingUp className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="text-2xl font-black text-emerald-400">{completedTasks}</div>
-          <div className="text-[10px] text-emerald-400/80 mt-1 font-medium">
-            {totalTasks > 0 ? Math.round((completedTasks/totalTasks)*100) : 0}% completion rate
-          </div>
-        </div>
+        <StatCard
+          label="Completed"
+          icon={TrendingUp}
+          iconClass="text-emerald-400"
+          valueClass="text-emerald-400"
+          value={completedTasks}
+          footer={totalTasks > 0 ? `${Math.round((completedTasks / totalTasks) * 100)}% completion rate` : '0% completion rate'}
+          footerClass="text-[10px] text-emerald-400/80 mt-1 font-medium"
+        />
 
-        {/* Overdue Tasks */}
-        <div className="glass-card p-4 rounded-2xl border border-slate-800">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
-            <span>Overdue Tasks</span>
-            <AlertCircle className="w-4 h-4 text-rose-400" />
-          </div>
-          <div className="text-2xl font-black text-rose-400">{overdueTasks}</div>
-          <div className="text-[10px] text-slate-400 mt-1">Requires immediate review</div>
-        </div>
+        <StatCard
+          label="Overdue Tasks"
+          icon={AlertCircle}
+          iconClass="text-rose-400"
+          valueClass="text-rose-400"
+          value={overdueTasks}
+          footer="Requires immediate review"
+        />
 
-        {/* Team Avg Rating */}
-        <div className="glass-card p-4 rounded-2xl border border-slate-800">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
-            <span>Avg Rating</span>
-            <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-          </div>
-          <div className="text-2xl font-black text-white flex items-center space-x-1">
-            <span>{avgRating}</span>
-            <span className="text-xs text-slate-400 font-normal">/ 5.0</span>
-          </div>
-          <div className="text-[10px] text-slate-400 mt-1">Team performance score</div>
-        </div>
+        <StatCard
+          label="Avg Rating"
+          icon={Star}
+          iconClass="text-amber-400 fill-amber-400"
+          value={
+            <span className="flex items-center space-x-1">
+              <span>{avgRating}</span>
+              <span className="text-xs text-slate-400 font-normal">/ 5.0</span>
+            </span>
+          }
+          footer="Team performance score"
+        />
       </div>
 
       {/* Under Review Action Alert Section */}
@@ -182,17 +166,13 @@ export default function ProjectManagerDashboard({
 
       {/* Team Overview Section */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-slate-100 flex items-center space-x-2">
-              <Users className="w-5 h-5 text-cyan-400" />
-              <span>Team Members Overview</span>
-            </h2>
-            <p className="text-xs text-slate-400">
-              Click any team member card to inspect their complete personalized workspace.
-            </p>
-          </div>
-        </div>
+        <SectionHeader
+          className=""
+          icon={Users}
+          titleClass="text-lg font-bold text-slate-100"
+          title="Team Members Overview"
+          subtitle="Click any team member card to inspect their complete personalized workspace."
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {normalMembers.map(member => {

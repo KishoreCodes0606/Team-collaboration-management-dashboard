@@ -1,22 +1,7 @@
 import React, { useState } from 'react';
-import { 
-  CheckSquare, 
-  Search, 
-  Filter, 
-  Grid, 
-  List as ListIcon, 
-  Plus, 
-  Star, 
-  Calendar, 
-  Clock, 
-  User, 
-  Layers, 
-  Play, 
-  Send, 
-  HelpCircle, 
-  Eye, 
-  Trash2, 
-  Edit3 
+import SectionHeader from './ui/SectionHeader';
+import {
+  CheckSquare, Search, Filter, Grid, List as ListIcon, Plus, Star, Trash2
 } from 'lucide-react';
 
 export default function TaskList({ 
@@ -35,7 +20,7 @@ export default function TaskList({
   const [filterPriority, setFilterPriority] = useState('All');
   const [search, setSearch] = useState('');
 
-  const isManager = currentUser.role === "Project Manager";
+  const isManager = currentUser.role === "Project Manager" || currentUser.role === "Team Leader";
 
   const filteredTasks = tasks.filter(t => {
     const matchStatus = filterStatus === 'All' || t.status === filterStatus;
@@ -50,15 +35,14 @@ export default function TaskList({
     <div className="space-y-6">
       {/* Header Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 glass-panel p-5 rounded-3xl border border-slate-800">
-        <div>
-          <h1 className="text-xl font-extrabold text-white flex items-center space-x-2">
-            <CheckSquare className="w-5 h-5 text-cyan-400" />
-            <span>Task Management Hub</span>
-          </h1>
-          <p className="text-xs text-slate-400">
-            Comprehensive directory of all assigned SEO module tasks. Filter, review, or submit updates.
-          </p>
-        </div>
+        <SectionHeader
+          icon={CheckSquare}
+          iconClass="text-cyan-400"
+          title="Task Management Hub"
+          titleClass="text-xl font-extrabold text-white"
+          subtitle="Comprehensive directory of all assigned tasks. Filter, review, or submit updates."
+          className=""
+        />
 
         {/* View mode switcher & New Task */}
         <div className="flex items-center space-x-3">

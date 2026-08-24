@@ -1,16 +1,7 @@
 import React, { useState } from 'react';
-import { 
-  Kanban, 
-  Plus, 
-  Search, 
-  Filter, 
-  Clock, 
-  CheckCircle2, 
-  AlertCircle, 
-  Star, 
-  ArrowRight,
-  MoreVertical,
-  User
+import SectionHeader from './ui/SectionHeader';
+import {
+  Kanban, Plus, Filter, Star, User
 } from 'lucide-react';
 
 export default function TaskBoard({ 
@@ -41,15 +32,14 @@ export default function TaskBoard({
     <div className="space-y-6">
       {/* Board Header & Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 glass-panel p-5 rounded-3xl border border-slate-800">
-        <div>
-          <h1 className="text-xl font-extrabold text-white flex items-center space-x-2">
-            <Kanban className="w-5 h-5 text-cyan-400" />
-            <span>Interactive Project Board</span>
-          </h1>
-          <p className="text-xs text-slate-400">
-            Kanban workflow across all 6 AI SEO modules. Move cards between columns.
-          </p>
-        </div>
+        <SectionHeader
+          icon={Kanban}
+          iconClass="text-cyan-400"
+          title="Interactive Project Board"
+          titleClass="text-xl font-extrabold text-white"
+          subtitle="Kanban workflow across every team. Move cards between columns."
+          className=""
+        />
 
         {/* Filters & Create Task Button */}
         <div className="flex flex-wrap items-center gap-3">
@@ -135,8 +125,16 @@ export default function TaskBoard({
                     return (
                       <div
                         key={task.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => onViewTaskDetail(task)}
-                        className="glass-card rounded-xl p-4 border border-slate-800 hover:border-cyan-500/40 cursor-pointer space-y-2.5 group transition-all"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onViewTaskDetail(task);
+                          }
+                        }}
+                        className="glass-card rounded-xl p-4 border border-slate-800 hover:border-cyan-500/40 cursor-pointer space-y-2.5 group transition-all focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
                       >
                         {/* Module & Priority pill */}
                         <div className="flex items-center justify-between text-[10px]">

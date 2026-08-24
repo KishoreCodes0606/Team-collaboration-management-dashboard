@@ -3,55 +3,61 @@ import {
   ShieldCheck, 
   Users, 
   Lock, 
-  Mail, 
   ArrowRight, 
   Cpu, 
   CheckCircle2, 
   UserCheck, 
   Eye,
   EyeOff,
-  KeyRound,
   HelpCircle,
   X
 } from 'lucide-react';
+import { signIn, signUp, sendResetEmail, setRememberMe as setAuthPersistence } from '../services/authService';
+
+// Role-selector login UI wired to the real Firebase backend: each persona signs
+// in with their account email + password via authService. Brand-new members
+// activate their account (optionally consuming an admin invite) through the
+// manual signup form below, and the App's onAuthChange listener drives the
+// session transition.
 
 export default function LoginPage({ allUsers, onLogin }) {
   const [activeTab, setActiveTab] = useState('leader'); // 'leader' | 'member' | 'superuser'
-  const [bossPassword, setBossPassword] = useState(() => {
-    const saved = localStorage.getItem('tn_boss_password');
-    return saved || 'boss123';
-  });
-  
   const [selectedMemberId, setSelectedMemberId] = useState(
     allUsers.find(u => u.role !== "Project Manager" && u.role !== "Team Leader")?.id || ''
   );
 
-  const pmUser = allUsers.find(u => u.role === "Project Manager" || u.role === "Team Leader") || allUsers[0];
+  // Team Leader profiles are selectable — same pattern as the Team Member picker
+  const leaderUsers = allUsers.filter(u => u.role === "Project Manager" || u.role === "Team Leader");
   const memberUsers = allUsers.filter(u => u.role !== "Project Manager" && u.role !== "Team Leader" && u.role !== "Super User");
   const currentMember = memberUsers.find(m => m.id === selectedMemberId) || memberUsers[0];
 
-  const [leaderEmail, setLeaderEmail] = useState('');
+  const [selectedLeaderId, setSelectedLeaderId] = useState(leaderUsers[0]?.id || '');
+  const currentLeader = leaderUsers.find(l => l.id === selectedLeaderId) || leaderUsers[0];
+
+  // Super User profiles are selectable too — same picker pattern
+  const superUserUsers = allUsers.filter(u => u.role === "Super User");
+  const [selectedSuperUserId, setSelectedSuperUserId] = useState(superUserUsers[0]?.id || '');
+  const currentSuperUser = superUserUsers.find(s => s.id === selectedSuperUserId) || superUserUsers[0];
+
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberGoogle, setRememberGoogle] = useState(true);
+  const [rememberMe, setRememberMe] = useState(true); // "Remember me" → session survives browser restarts
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Modal States for Forgot Password & Change Password
+  // Modal States for Forgot Password
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
-  const [isChangeModalOpen, setIsChangeModalOpen] = useState(false);
 
   // Forgot Password Form State
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [resetStep, setResetStep] = useState(1);
-  const [otpCode, setOtpCode] = useState('');
-  const [newResetPassword, setNewResetPassword] = useState('');
 
-  // Change Password Form State
-  const [changeUserEmail, setChangeUserEmail] = useState(leaderEmail);
-  const [oldPassword, setOldPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  // Manual account activation (admin-invited members sign up with their own email)
+  const [isSignupOpen, setIsSignupOpen] = useState(false);
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupConfirm, setSignupConfirm] = useState('');
 
   const handleSelectTab = (tab) => {
     setActiveTab(tab);
@@ -59,104 +65,136 @@ export default function LoginPage({ allUsers, onLogin }) {
     setPassword('');
   };
 
+  // After picking a profile, jump focus to the passcode so the login flow is
+  // fully keyboard-driven: select (Tab/Enter) → type passcode → Enter to submit.
+  const focusPasscode = () => {
+    setTimeout(() => {
+      const el = document.getElementById(
+        activeTab === 'leader' ? 'leader-password' : activeTab === 'member' ? 'member-password' : 'super-password'
+      );
+      el?.focus();
+    }, 0);
+  };
+
   const handleSelectMember = (memberId) => {
     setSelectedMemberId(memberId);
     setErrorMsg('');
     setPassword('');
+    focusPasscode();
   };
 
-  const handleSubmitLogin = (e) => {
+  const handleSelectLeader = (leaderId) => {
+    setSelectedLeaderId(leaderId);
+    setErrorMsg('');
+    setPassword('');
+    focusPasscode();
+  };
+
+  const handleSelectSuperUser = (superUserId) => {
+    setSelectedSuperUserId(superUserId);
+    setErrorMsg('');
+    setPassword('');
+    focusPasscode();
+  };
+
+  // Which email belongs to the active portal
+  const resolveEmail = () => {
+    if (activeTab === 'superuser') return currentSuperUser?.email || '';
+    if (activeTab === 'leader') return currentLeader?.email || '';
+    return currentMember?.email || '';
+  };
+
+  const handleSubmitLogin = async (e) => {
     if (e?.preventDefault) {
       e.preventDefault();
     }
     setErrorMsg('');
     setSuccessMsg('');
+    setIsSubmitting(true);
 
-    if (activeTab === 'superuser') {
-      if (password === bossPassword) {
-        onLogin('user-boss');
+    const email = resolveEmail();
+
+    if (!email || !password) {
+      setErrorMsg('Please enter your account email and passcode.');
+      setIsSubmitting(false);
+      return;
+    }
+
+    try {
+      await setAuthPersistence(rememberMe);
+      await signIn(email, password);
+      if (onLogin) onLogin(email);
+      // session transition is handled by App's onAuthChange listener
+    } catch (err) {
+      const code = err?.code || '';
+      if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        setErrorMsg('Invalid credentials. Check your email and passcode, or create an account first.');
+      } else if (code === 'auth/invalid-email') {
+        setErrorMsg('Please enter a valid email address.');
+      } else if (code === 'auth/too-many-requests') {
+        setErrorMsg('Too many attempts. Please try again later.');
       } else {
-        setErrorMsg('Invalid Super User passcode.');
+        setErrorMsg('Sign in failed. Please try again.');
       }
-      return;
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const targetUser = activeTab === 'leader' ? pmUser : currentMember;
-    
-    if (!targetUser?.id) {
-      setErrorMsg('Please select a valid persona');
-      return;
-    }
-
-    if (targetUser.password && password !== targetUser.password && password !== 'password123') {
-      setErrorMsg(`Incorrect security key for ${targetUser.name}.`);
-      return;
-    }
-
-    if (rememberGoogle) {
-      try {
-        if (window.PasswordCredential && navigator.credentials) {
-          const cred = new window.PasswordCredential({
-            id: activeTab === 'leader' ? leaderEmail : currentMember?.email,
-            password: password,
-            name: activeTab === 'leader' ? pmUser.name : currentMember?.name
-          });
-          navigator.credentials.store(cred);
-        }
-      } catch (err) {
-        // Fallback for browser API
-      }
-    }
-
-    onLogin(targetUser.id);
   };
 
-  const handleSendResetCode = (e) => {
+  // Manual activation: lets admin-invited members (or anyone) sign up with an
+  // arbitrary email — the persona picker only lists pre-seeded accounts.
+  const handleManualSignup = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+    if (!signupEmail || signupPassword.length < 6) {
+      setErrorMsg('Enter a valid email and a passcode of at least 6 characters.');
+      return;
+    }
+    if (signupPassword !== signupConfirm) {
+      setErrorMsg('Passcodes do not match.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await setAuthPersistence(rememberMe);
+      await signUp(signupEmail, signupPassword);
+      setSuccessMsg('Account activated successfully! Logging you in...');
+      setIsSignupOpen(false);
+      setSignupEmail(''); setSignupPassword(''); setSignupConfirm('');
+      if (onLogin) onLogin(signupEmail);
+    } catch (err) {
+      const code = err?.code || '';
+      if (code === 'auth/email-already-in-use') {
+        setErrorMsg('An account with this email already exists. Sign in instead.');
+      } else if (code === 'auth/weak-password') {
+        setErrorMsg('Passcode must be at least 6 characters.');
+      } else if (code === 'auth/invalid-email') {
+        setErrorMsg('Please enter a valid email address.');
+      } else {
+        setErrorMsg('Could not activate account. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSendResetCode = async (e) => {
     e.preventDefault();
     if (!recoveryEmail) return;
-    setResetStep(2);
-  };
-
-  const handleVerifyReset = (e) => {
-    e.preventDefault();
-    setResetStep(3);
+    setErrorMsg('');
+    try {
+      await sendResetEmail(recoveryEmail);
+      setResetStep(2);
+    } catch (err) {
+      setErrorMsg('Could not send reset email. Check the address and try again.');
+    }
   };
 
   const handleFinishReset = () => {
     setIsForgotModalOpen(false);
     setResetStep(1);
-
-    if (recoveryEmail === 'boss@company.com') {
-      localStorage.setItem('tn_boss_password', newResetPassword);
-      setBossPassword(newResetPassword);
-    }
-
-    setSuccessMsg('Password reset successfully! You can now log in with your new passcode.');
-  };
-
-  const handleChangePasswordSubmit = (e) => {
-    e.preventDefault();
-    if (newPassword !== confirmNewPassword) {
-      setIsChangeModalOpen(false);
-      setErrorMsg('New passwords do not match!');
-      return;
-    }
-
-    if (changeUserEmail === 'boss@company.com') {
-      if (oldPassword !== bossPassword) {
-        setIsChangeModalOpen(false);
-        setErrorMsg('Current password is incorrect!');
-        return;
-      }
-      localStorage.setItem('tn_boss_password', newPassword);
-      setBossPassword(newPassword);
-    }
-
-    setIsChangeModalOpen(false);
-    setOldPassword('');
-    setNewPassword('');
-    setConfirmNewPassword('');
-    setSuccessMsg('Password updated successfully!');
+    setSuccessMsg('Password reset email sent! Check your inbox to set a new passcode.');
   };
 
   return (
@@ -178,7 +216,7 @@ export default function LoginPage({ allUsers, onLogin }) {
               TN NEXORA - TASK PORTAL
             </h1>
             <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto font-medium">
-              Select your portal to enter the AI SEO Task Monitoring Platform
+              Select your portal to enter the team collaboration & task monitoring platform
             </p>
           </div>
         </div>
@@ -250,24 +288,45 @@ export default function LoginPage({ allUsers, onLogin }) {
                  </div>
                  <p className="text-xs text-amber-200/60">Advanced access control for system administration.</p>
               </div>
-              
+
               <div>
                 <label className="block text-xs font-bold text-slate-200 mb-1.5 uppercase tracking-wider">
-                  Super User Profile
+                  Select Super User Profile
                 </label>
-                <div className="p-3.5 rounded-2xl border bg-amber-500/15 border-amber-500/50 shadow-md shadow-amber-500/10 flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 rounded-xl overflow-hidden ring-1 ring-amber-500/40 relative">
-                      <img src="/profile-sir.png" className="w-full h-full object-cover object-top scale-[1.1]" alt="Super User" />
-                    </div>
-                    <div className="text-xs font-extrabold text-slate-100">Tactical</div>
-                  </div>
-                  <span className="text-[10px] text-amber-300 font-semibold bg-amber-500/20 px-2.5 py-1 rounded-full border border-amber-500/30">
-                    Super User
-                  </span>
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                  {superUserUsers.map(su => {
+                    const isSelected = selectedSuperUserId === su.id;
+                    return (
+                      <div
+                        key={su.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleSelectSuperUser(su.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectSuperUser(su.id);
+                          }
+                        }}
+                        className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
+                          isSelected
+                            ? "bg-amber-500/15 border-amber-500/50 shadow-md shadow-amber-500/10"
+                            : "bg-slate-950/60 border-slate-800/80 hover:bg-slate-900/60"
+                        }`}
+                      >
+                        <div className="flex items-center space-x-3">
+                          <img src={su.photo} className="w-9 h-9 rounded-xl object-cover ring-1 ring-amber-500/30" alt="" />
+                          <div className="text-xs font-extrabold text-slate-100">{su.name}</div>
+                        </div>
+                        <span className="text-[10px] text-amber-300 font-semibold bg-amber-500/20 px-2.5 py-1 rounded-full border border-amber-500/30">
+                          SUPER USER
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-              
+
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-bold text-slate-200 uppercase tracking-wider">
@@ -276,7 +335,7 @@ export default function LoginPage({ allUsers, onLogin }) {
                   <button
                     type="button"
                     onClick={() => {
-                      setRecoveryEmail('boss@company.com');
+                      setRecoveryEmail(currentSuperUser?.email || '');
                       setIsForgotModalOpen(true);
                     }}
                     className="text-[11px] text-amber-400 hover:text-amber-300 font-semibold hover:underline"
@@ -288,10 +347,20 @@ export default function LoginPage({ allUsers, onLogin }) {
                   <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                   <input
                     type={showPassword ? "text" : "password"}
+                    id="super-password"
+                    name="password"
+                    autoComplete="new-password"
                     required
+                    autoFocus
                     placeholder="Enter boss passcode"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSubmitLogin(e);
+                      }
+                    }}
                     className="w-full pl-10 pr-10 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-mono"
                   />
                   <button
@@ -305,80 +374,43 @@ export default function LoginPage({ allUsers, onLogin }) {
               </div>
             </div>
           ) : activeTab === 'leader' ? (
-            /* TEAM LEADER SECTION */
+            /* TEAM LEADER SECTION — profile select + passcode (mirrors the Team Member tab) */
             <div className="space-y-4 animate-in fade-in duration-200">
-              <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-950/40 border border-cyan-500/40 p-4 rounded-2xl flex items-center space-x-4 shadow-xl">
-                <div className="w-14 h-14 rounded-full overflow-hidden ring-2 ring-cyan-400/80 shadow-lg shrink-0 relative bg-slate-950">
-                  <img 
-                    src="/profile-pic.png" 
-                    alt="Utsav Kishore Ojha" 
-                    className="w-full h-full object-cover object-top scale-[1.3] translate-y-0.5"
-                  />
-                </div>
-
-                <div className="flex-1">
-                  <div className="text-base font-extrabold text-white flex items-center space-x-2">
-                    <span className="tracking-tight">Utsav Kishore Ojha</span>
-                    <ShieldCheck className="w-4 h-4 text-cyan-400 inline" />
-                  </div>
-                  <div className="text-xs font-semibold text-cyan-400 mt-0.5">
-                    Team Leader • Team AI SEO
-                  </div>
-                </div>
-
-                <span className="text-[10px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full font-bold">
-                  LEADER PORTAL
-                </span>
-              </div>
-
-              {/* TEAM LEADER SECTION (Koustav Ray) */}
-              <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-cyan-950/40 border border-cyan-500/40 p-4 rounded-2xl flex items-center space-x-4 shadow-xl">
-                <div className="w-14 h-14 rounded-full overflow-hidden ring-2 ring-cyan-400/80 shadow-lg shrink-0 relative bg-slate-950">
-                  <img 
-                    src="/profile-koustav.jpeg" 
-                    alt="Koustav Ray" 
-                    className="w-full h-full object-cover object-top scale-[1.3] translate-y-0.5"
-                  />
-                </div>
-
-                <div className="flex-1">
-                  <div className="text-base font-extrabold text-white flex items-center space-x-2">
-                    <span className="tracking-tight">Koustav Ray</span>
-                    <ShieldCheck className="w-4 h-4 text-cyan-400 inline" />
-                  </div>
-                  <div className="text-xs font-semibold text-cyan-400 mt-0.5">
-                    Team Leader • Team CRM
-                  </div>
-                </div>
-
-                <span className="text-[10px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full font-bold">
-                  LEADER PORTAL
-                </span>
-              </div>
-
               <div>
                 <label className="block text-xs font-bold text-slate-200 mb-1.5 uppercase tracking-wider">
-                  Leader Email Address
+                  Select Team Leader
                 </label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input
-                    type="email"
-                    name="username"
-                    id="leader-username"
-                    autoComplete="off"
-                    required
-                    placeholder="Enter leader email address"
-                    value={leaderEmail}
-                    onChange={(e) => setLeaderEmail(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleSubmitLogin(e);
-                      }
-                    }}
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono font-medium"
-                  />
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                  {leaderUsers.map(leader => {
+                    const isSelected = selectedLeaderId === leader.id;
+                    return (
+                      <div
+                        key={leader.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleSelectLeader(leader.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectLeader(leader.id);
+                          }
+                        }}
+                        className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
+                          isSelected
+                            ? "bg-cyan-500/15 border-cyan-500/50 shadow-md shadow-cyan-500/10"
+                            : "bg-slate-950/60 border-slate-800/80 hover:bg-slate-900/60"
+                        }`}
+                      >
+                        <div className="flex items-center space-x-3">
+                          <img src={leader.photo} className="w-9 h-9 rounded-xl object-cover ring-1 ring-cyan-500/30" alt="" />
+                          <div className="text-xs font-extrabold text-slate-100">{leader.name}</div>
+                        </div>
+                        <span className="text-[10px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full font-bold">
+                          LEADER PORTAL
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -390,7 +422,7 @@ export default function LoginPage({ allUsers, onLogin }) {
                   <button
                     type="button"
                     onClick={() => {
-                      setRecoveryEmail(leaderEmail);
+                      setRecoveryEmail(currentLeader?.email || '');
                       setIsForgotModalOpen(true);
                     }}
                     className="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold hover:underline"
@@ -406,6 +438,7 @@ export default function LoginPage({ allUsers, onLogin }) {
                     id="leader-password"
                     autoComplete="new-password"
                     required
+                    autoFocus
                     placeholder="Enter your passcode"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -440,7 +473,15 @@ export default function LoginPage({ allUsers, onLogin }) {
                     return (
                       <div
                         key={member.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => handleSelectMember(member.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectMember(member.id);
+                          }
+                        }}
                         className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
                           isSelected 
                             ? "bg-purple-500/15 border-purple-500/50 shadow-md shadow-purple-500/10" 
@@ -487,6 +528,7 @@ export default function LoginPage({ allUsers, onLogin }) {
                     id="member-password"
                     autoComplete="new-password"
                     required
+                    autoFocus
                     placeholder="Enter your passcode"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -515,33 +557,25 @@ export default function LoginPage({ allUsers, onLogin }) {
             <label className="flex items-center space-x-2 text-slate-300 cursor-pointer hover:text-white transition-colors">
               <input
                 type="checkbox"
-                checked={rememberGoogle}
-                onChange={(e) => setRememberGoogle(e.target.checked)}
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
                 className="rounded bg-slate-950 border-slate-800 text-cyan-500 focus:ring-cyan-500 w-4 h-4"
               />
               <span className="flex items-center space-x-1 font-medium">
-                <span>Save password in Google</span>
-                <span className="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.2 rounded">Smart Lock</span>
+                <span>Remember me</span>
+                <span className="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.2 rounded">
+                  {rememberMe ? 'Session persists' : 'Session only'}
+                </span>
               </span>
             </label>
 
-            <button
-              type="button"
-              onClick={() => {
-                const targetEmail = activeTab === 'superuser' ? 'boss@company.com' : activeTab === 'leader' ? leaderEmail : currentMember?.email || '';
-                setChangeUserEmail(targetEmail);
-                setIsChangeModalOpen(true);
-              }}
-              className="text-[11px] text-slate-400 hover:text-slate-200 font-medium hover:underline flex items-center space-x-1"
-            >
-              <KeyRound className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Change Password</span>
-            </button>
+            <span className="text-[11px] text-slate-600">Forgot password? Use the link above ↑</span>
           </div>
 
           <button
             type="submit"
-            className={`w-full py-3.5 rounded-2xl font-extrabold text-xs shadow-xl transition-all flex items-center justify-center space-x-2 hover:scale-[1.01] active:scale-95 ${
+            disabled={isSubmitting}
+            className={`w-full py-3.5 rounded-2xl font-extrabold text-xs shadow-xl transition-all flex items-center justify-center space-x-2 hover:scale-[1.01] active:scale-95 disabled:opacity-60 disabled:hover:scale-100 ${
               activeTab === 'superuser'
                 ? "bg-slate-900 border border-amber-500/50 text-amber-400 shadow-amber-500/10 hover:bg-slate-800"
                 : activeTab === 'leader'
@@ -550,7 +584,9 @@ export default function LoginPage({ allUsers, onLogin }) {
             }`}
           >
             <span>
-              {activeTab === 'superuser' 
+              {isSubmitting
+                ? 'Authenticating...'
+                : activeTab === 'superuser' 
                 ? 'Enter as Super User'
                 : activeTab === 'leader' 
                   ? 'Enter Team Leader Workspace' 
@@ -558,21 +594,69 @@ export default function LoginPage({ allUsers, onLogin }) {
             </span>
             <ArrowRight className="w-4 h-4" />
           </button>
-          
-          {activeTab === 'superuser' && (
-            <button
-              type="button"
-              onClick={() => onLogin('user-boss-personal')}
-              className="w-full py-3.5 mt-3 rounded-2xl font-extrabold text-xs shadow-xl transition-all flex items-center justify-center space-x-2 hover:scale-[1.01] active:scale-95 bg-slate-900 border border-amber-500/50 text-amber-400 shadow-amber-500/10 hover:bg-slate-800"
-            >
-              <span>Enter into Super User Dashboard</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          )}
         </form>
 
+        {/* Account activation — a SEPARATE form (HTML forbids nested <form>s) */}
+        {!isSignupOpen ? (
+            <button
+              type="button"
+              onClick={() => setIsSignupOpen(true)}
+              disabled={isSubmitting}
+              className="w-full text-[11px] text-slate-500 hover:text-cyan-300 font-medium transition-colors"
+            >
+              New member? Activate your account with an email &amp; passcode
+            </button>
+          ) : (
+            <form onSubmit={handleManualSignup} className="space-y-3 animate-in fade-in duration-200 bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
+              <div className="text-[11px] text-slate-400 font-semibold">Activate Account</div>
+              <input
+                type="email"
+                required
+                placeholder="Your email address"
+                value={signupEmail}
+                onChange={(e) => setSignupEmail(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Passcode (6+ chars)"
+                  value={signupPassword}
+                  onChange={(e) => setSignupPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                />
+                <input
+                  type="password"
+                  required
+                  placeholder="Confirm passcode"
+                  value={signupConfirm}
+                  onChange={(e) => setSignupConfirm(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-xs disabled:opacity-60"
+                >
+                  {isSubmitting ? 'Activating...' : 'Activate Account'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsSignupOpen(false)}
+                  className="px-3 py-2.5 rounded-xl border border-slate-800 text-slate-400 text-xs hover:text-slate-200"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
         <div className="text-center text-[10px] text-slate-500 pt-2 border-t border-slate-800/60 font-mono">
-          TN AI OS • Team Collaboration & Task Monitoring Platform
+          TN NEXORA • Team Collaboration & Task Monitoring Platform
         </div>
       </div>
 
@@ -597,7 +681,7 @@ export default function LoginPage({ allUsers, onLogin }) {
               {resetStep === 1 && (
                 <form onSubmit={handleSendResetCode} className="space-y-4">
                   <p className="text-slate-300 leading-relaxed">
-                    Enter your account email address below. We will send a secure 6-digit OTP code to reset your passcode.
+                    Enter your account email address below. We will send a secure password reset link to your inbox.
                   </p>
                   <div>
                     <label className="block text-slate-400 font-semibold mb-1">Account Email Address</label>
@@ -613,55 +697,20 @@ export default function LoginPage({ allUsers, onLogin }) {
                     type="submit"
                     className="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold"
                   >
-                    Send 6-Digit OTP Code
+                    Send Password Reset Link
                   </button>
                 </form>
               )}
 
               {resetStep === 2 && (
-                <form onSubmit={handleVerifyReset} className="space-y-4">
-                  <p className="text-slate-300 leading-relaxed">
-                    A 6-digit verification code was sent to <strong className="text-cyan-300">{recoveryEmail}</strong>.
-                  </p>
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Enter 6-Digit OTP Code</label>
-                    <input 
-                      type="text" 
-                      required 
-                      maxLength={6}
-                      placeholder="123456"
-                      value={otpCode} 
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 text-center font-mono text-lg tracking-widest focus:outline-none focus:border-cyan-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">New Password</label>
-                    <input 
-                      type="password" 
-                      required 
-                      placeholder="Enter new passcode"
-                      value={newResetPassword} 
-                      onChange={(e) => setNewResetPassword(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-none focus:border-cyan-500"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold"
-                  >
-                    Confirm & Update Password
-                  </button>
-                </form>
-              )}
-
-              {resetStep === 3 && (
                 <div className="text-center space-y-4 py-2">
                   <div className="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto text-xl border border-emerald-500/30">
                     ✓
                   </div>
-                  <h3 className="font-bold text-base text-slate-100">Password Reset Completed!</h3>
-                  <p className="text-slate-300">Your account password has been updated in TN AI OS.</p>
+                  <h3 className="font-bold text-base text-slate-100">Reset Email Sent!</h3>
+                  <p className="text-slate-300">
+                    A password reset link was sent to <strong className="text-cyan-300">{recoveryEmail}</strong>. Follow the link to set a new passcode.
+                  </p>
                   <button
                     onClick={handleFinishReset}
                     className="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold"
@@ -675,86 +724,6 @@ export default function LoginPage({ allUsers, onLogin }) {
         </div>
       )}
 
-      {/* CHANGE PASSWORD MODAL */}
-      {isChangeModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-              <div className="flex items-center space-x-2">
-                <KeyRound className="w-5 h-5 text-purple-400" />
-                <h2 className="font-bold text-base text-slate-100">Change Passcode</h2>
-              </div>
-              <button 
-                onClick={() => setIsChangeModalOpen(false)} 
-                className="p-1 text-slate-400 hover:text-white rounded-lg"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleChangePasswordSubmit} className="p-6 space-y-4 text-xs">
-              <div>
-                <label className="block text-slate-400 font-semibold mb-1">User Account Email</label>
-                <input 
-                  type="email" 
-                  disabled
-                  value={changeUserEmail}
-                  className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-400 font-mono opacity-80"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Current Password *</label>
-                <input 
-                  type="password" 
-                  required
-                  value={oldPassword}
-                  onChange={(e) => setOldPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-none focus:border-purple-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">New Password *</label>
-                <input 
-                  type="password" 
-                  required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-none focus:border-purple-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Confirm New Password *</label>
-                <input 
-                  type="password" 
-                  required
-                  value={confirmNewPassword}
-                  onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 font-mono focus:outline-none focus:border-purple-500"
-                />
-              </div>
-
-              <div className="pt-3 border-t border-slate-800 flex items-center justify-end space-x-3">
-                <button
-                  type="button"
-                  onClick={() => setIsChangeModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-800 text-slate-400 hover:text-slate-200"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-cyan-500 text-white font-bold"
-                >
-                  Update Passcode
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
