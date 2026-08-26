@@ -17,6 +17,7 @@
     "seed:prod": "node scripts/seed-production.mjs"
   },
   "dependencies": {
+    "@emailjs/browser": "^4.4.1",
     "bcryptjs": "^3.0.2",
     "canvas-confetti": "^1.9.4",
     "firebase": "^12.17.0",

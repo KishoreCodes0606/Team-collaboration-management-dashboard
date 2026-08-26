@@ -1,13 +1,14 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Users, UserPlus, Search, Star, Trash2, ExternalLink, X, Mail,
   KeyRound, UserX, Crown, Briefcase, HardHat, Filter, Undo2,
-  AlertTriangle, CalendarX, Camera, Loader2
+  AlertTriangle, CalendarX, Camera, Loader2, CheckCircle, AlertCircle
 } from 'lucide-react';
 import ImageCropModal from '../ImageCropModal';
 import { fileToPreviewDataUrl } from '../../utils/imageUtils';
 import { isRemovedExpired } from '../../services/teamService';
 import SectionHeader from '../ui/SectionHeader';
+import emailjs from '@emailjs/browser';
 
 const ROLE_OPTIONS = [
   { value: 'super_user', label: 'Super User', icon: Crown },
@@ -452,6 +453,13 @@ function AddMemberModal({ existingEmails, teams, onClose, onAdd, showToast }) {
   const [savingPhoto, setSavingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [emailSent, setEmailSent] = useState(false);
+
+  useEffect(() => {
+    if (import.meta.env.VITE_EMAILJS_PUBLIC_KEY) {
+      emailjs.init(import.meta.env.VITE_EMAILJS_PUBLIC_KEY);
+    }
+  }, []);
 
   const selectedTeam = teams.find(t => t.id === teamId);
 
@@ -489,6 +497,37 @@ function AddMemberModal({ existingEmails, teams, onClose, onAdd, showToast }) {
     setSaving(true);
     try {
       await onAdd({ name: name.trim(), email: emailLower, password, role, team: selectedTeam?.name || '', teamId, photo });
+      
+      if (!exists && import.meta.env.VITE_EMAILJS_SERVICE_ID && import.meta.env.VITE_EMAILJS_TEMPLATE_ID) {
+        try {
+          const roleLabel = role === 'super_user' ? 'Super User' : role === 'project_manager' ? 'Team Leader' : 'Team Member';
+          await emailjs.send(
+            import.meta.env.VITE_EMAILJS_SERVICE_ID,
+            import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
+            {
+              to_name: name.trim(),
+              to_email: emailLower,
+              from_name: 'TN AI OS Admin',
+              login_email: emailLower,
+              initial_passcode: password,
+              role: roleLabel,
+              team_name: selectedTeam?.name || 'No team assigned',
+              portal_url: window.location.origin
+            }
+          );
+          setEmailSent(true);
+          showToast('Invite email sent successfully!', 'success');
+        } catch (emailErr) {
+          console.error('EmailJS send failed:', emailErr);
+          showToast('Member added but email failed to send. Check EmailJS config.', 'warning');
+        }
+      } else if (!exists) {
+        // Fallback: copy to clipboard if EmailJS not configured
+        const body = `Hello ${name.trim()},\n\nYour profile has been added to the TN AI OS Portal.\n\nLogin Email: ${emailLower}\nInitial Passcode: ${password}\nRole: ${role === 'super_user' ? 'Super User' : role === 'project_manager' ? 'Team Leader' : 'Team Member'}\nTeam: ${selectedTeam?.name || 'No team assigned'}\n\nPlease login at ${window.location.origin} and activate your account.\n\nBest regards,\nAdmin`;
+        await navigator.clipboard.writeText(body);
+        showToast('Invite details copied to clipboard (EmailJS not configured)', 'info');
+      }
+      
       onClose();
     } catch (err) {
       setError(err?.message || 'Could not add member.');
