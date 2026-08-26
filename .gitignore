@@ -17,6 +17,8 @@ firestore-debug.log
 # env files (copy .env.local.example → .env.local)
 *.local
 .env.local
+.env.production
+
 
 # service account keys (privileged — download fresh, use, then delete)
 serviceAccount*.json
