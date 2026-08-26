@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { onAuthChange, getCurrentRole, signOut as firebaseSignOut, changePassword as changeAccountPassword } from './services/authService';
-import { subscribeTasks, createTask, updateTaskStatus, submitTask, reviewAndRate } from './services/taskService';
+import { subscribeTasks, createTask, updateTaskStatus, submitTask, reviewAndRate, deleteTask } from './services/taskService';
 import { subscribeActivities } from './services/activityService';
 import { subscribeNotifications, markNotificationRead } from './services/notificationService';
 import { callSetPin, getSecurityConfig, updateSecurityPreference } from './services/securityService';
@@ -971,9 +971,13 @@ export default function App() {
     }
   };
 
-  const handleDeleteTask = (taskId) => {
-    setTasks(tasks.filter(t => t.id !== taskId));
-    showToast(`Task ${taskId} deleted locally (no server API implemented for delete yet).`);
+  const handleDeleteTask = async (taskId) => {
+    try {
+      await deleteTask(taskId);
+      showToast(`Task ${taskId} deleted`);
+    } catch (e) {
+      showToast(`Failed to delete task: ${e.message}`, 'warning');
+    }
   };
 
   // Memoized derivations: recomputed only when their inputs change, so a toast,
@@ -1192,6 +1196,7 @@ export default function App() {
                 onUpdateStatus={handleUpdateStatus}
                 onViewTaskDetail={(t) => setDetailTask(t)}
                 onOpenCreateTask={() => setIsCreateTaskOpen(true)}
+                onDeleteTask={handleDeleteTask}
                 isManager={isManager}
               />
             )}

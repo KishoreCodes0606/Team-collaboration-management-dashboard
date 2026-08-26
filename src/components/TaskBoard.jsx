@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import SectionHeader from './ui/SectionHeader';
 import {
-  Kanban, Plus, Filter, Star, User
+  Kanban, Plus, Filter, Star, User, Trash2
 } from 'lucide-react';
 
 export default function TaskBoard({ 
@@ -10,6 +10,7 @@ export default function TaskBoard({
   onUpdateStatus, 
   onViewTaskDetail,
   onOpenCreateTask,
+  onDeleteTask,
   isManager
 }) {
   const [filterPriority, setFilterPriority] = useState('All');
@@ -183,17 +184,31 @@ export default function TaskBoard({
                           </div>
 
                           {/* Quick Status Shift Select */}
-                          <select
-                            onClick={(e) => e.stopPropagation()}
-                            value={task.status}
-                            onChange={(e) => onUpdateStatus(task.id, e.target.value)}
-                            className="bg-slate-950 text-slate-300 text-[10px] border border-slate-800 rounded px-1.5 py-0.5 focus:outline-none hover:border-cyan-500"
-                          >
-                            <option value="Not Started">To Do</option>
-                            <option value="In Progress">In Progress</option>
-                            <option value="Under Review">Under Review</option>
-                            <option value="Completed">Completed</option>
-                          </select>
+                          <div className="flex items-center space-x-1.5">
+                            <select
+                              onClick={(e) => e.stopPropagation()}
+                              value={task.status}
+                              onChange={(e) => onUpdateStatus(task.id, e.target.value)}
+                              className="bg-slate-950 text-slate-300 text-[10px] border border-slate-800 rounded px-1.5 py-0.5 focus:outline-none hover:border-cyan-500"
+                            >
+                              <option value="Not Started">To Do</option>
+                              <option value="In Progress">In Progress</option>
+                              <option value="Under Review">Under Review</option>
+                              <option value="Completed">Completed</option>
+                            </select>
+                            {isManager && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteTask(task.id);
+                                }}
+                                className="p-1 hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 rounded transition-all"
+                                title="Delete Task"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );

@@ -4,7 +4,7 @@ import {
 } from '../helpers/mocks/firestore.mjs';
 import { __setCurrentUser } from '../helpers/mocks/auth.mjs';
 import {
-  subscribeTasks, createTask, updateTaskStatus, submitTask, reviewAndRate
+  subscribeTasks, createTask, updateTaskStatus, submitTask, reviewAndRate, deleteTask
 } from '../../src/services/taskService.js';
 
 const taskId = 't1';
@@ -131,5 +131,30 @@ describe('taskService — writes & side effects (mock DB)', () => {
     subscribeTasks({ role: 'team_member', uid: memberId, teamId }, (d) => { memberResult = d; });
     await new Promise(r => setTimeout(r, 10));
     assert.equal(memberResult.length, 1); // only team-1 tasks
+  });
+
+  it('deleteTask removes task + writes activity + audit log', async () => {
+    seedTask();
+    await deleteTask(taskId);
+    const t = __get(`tasks/${taskId}`);
+    assert.equal(t, null); // doc deleted
+    const acts = __collection('activities');
+    const del = acts.find(a => a.type === 'task_deleted');
+    assert.ok(del, 'activity written');
+    assert.equal(del.teamId, teamId);
+    const audits = __collection('auditLogs');
+    assert.equal(audits.length, 1);
+    assert.equal(audits[0].eventType, 'task_action');
+    assert.ok(/deleted/.test(audits[0].detail));
+  });
+
+  it('deleteTask throws when not logged in', async () => {
+    seedTask();
+    __setCurrentUser(null);
+    await assert.rejects(() => deleteTask(taskId), /Must be logged in/);
+  });
+
+  it('deleteTask throws when task is missing', async () => {
+    await assert.rejects(() => deleteTask('nope'), /Task not found/);
   });
 });

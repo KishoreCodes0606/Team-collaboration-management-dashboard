@@ -194,3 +194,30 @@ export const reviewAndRate = async (taskId, stars, comment) => {
   await batch.commit();
   return { success: true };
 };
+
+export const deleteTask = async (taskId) => {
+  const actorUid = auth.currentUser?.uid;
+  if (!actorUid) throw new Error('Must be logged in');
+
+  const taskRef = doc(db, 'tasks', taskId);
+  const taskSnap = await getDoc(taskRef);
+  if (!taskSnap.exists()) throw new Error('Task not found');
+  const taskData = taskSnap.data();
+  const teamId = taskData.teamId || '';
+
+  const batch = writeBatch(db);
+  batch.delete(taskRef);
+
+  const activityRef = doc(collection(db, 'activities'));
+  batch.set(activityRef, {
+    actorUid,
+    type: 'task_deleted',
+    taskId,
+    teamId,
+    message: `Task deleted: ${taskData.title || taskId}`,
+    createdAt: serverTimestamp()
+  });
+
+  await batch.commit();
+  await writeAuditLog('task_action', `Task ${taskId} deleted`);
+};

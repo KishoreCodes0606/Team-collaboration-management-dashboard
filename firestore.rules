@@ -207,12 +207,12 @@ service cloud.firestore {
       // team member can update status/submission/blockers on tasks assigned to
       // them in their own team; manager can update anything in their team (review,
       // reassignment)
-      allow update: if isSuperUser() ||
+allow update: if isSuperUser() ||
         (isManager() && resource.data.teamId == myTeamId()) ||
         (isSelf(resource.data.assignedTo) && inMyTeam(resource.data.teamId) &&
          request.resource.data.diff(resource.data).affectedKeys()
-           .hasOnly(['status', 'submission', 'blockers', 'updatedAt']));
-      allow delete: if isSuperUser();
+            .hasOnly(['status', 'submission', 'blockers', 'updatedAt']));
+      allow delete: if isSuperUser() || (isManager() && resource.data.teamId == myTeamId());
     }
 
     match /activities/{activityId} {
