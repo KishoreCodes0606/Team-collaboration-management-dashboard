@@ -4,7 +4,7 @@ export const INITIAL_TEAM = [
     name: "Tactical",
     role: "Super User",
     assignedModule: "System Administration",
-    email: "boss@company.com",
+    email: "tarunnigam4696@gmail.com",
     password: "boss123",
     team: "Management",
     teamId: "management",
